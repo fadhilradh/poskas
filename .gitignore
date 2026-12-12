@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.turbo/
+.expo/
+*.log
+.DS_Store
+
+# rahasia: jangan pernah di-commit
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/

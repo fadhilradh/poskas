@@ -1,0 +1,19 @@
+{
+  "name": "poskas",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "dev:pos": "pnpm --filter pos start",
+    "dev:admin": "pnpm --filter admin dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test:db": "node supabase/tests/rls.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "supabase": "^3.6.0",
+    "turbo": "^2.11.14"
+  }
+}

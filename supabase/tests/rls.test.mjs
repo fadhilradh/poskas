@@ -1,0 +1,110 @@
+// Menjalankan semua migrasi di Postgres WASM (PGlite) dengan stub skema auth Supabase,
+// lalu menguji RLS dasar. Jalankan: pnpm test:db
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
+const db = new PGlite();
+
+await db.exec(`
+  create role anon nologin; create role authenticated nologin;
+  create schema auth;
+  create table auth.users (id uuid primary key, email text);
+  create function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  grant usage on schema public, auth to anon, authenticated;
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant usage, select on sequences to anon, authenticated;
+`);
+
+for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  try { await db.exec(readFileSync(join(dir, f), 'utf8')); }
+  catch (e) { console.error(`GAGAL di ${f}:`, e.message); process.exit(1); }
+  console.log('ok', f);
+}
+
+const OWNER = '00000000-0000-7000-8000-000000000001';
+const DEVICE = '00000000-0000-7000-8000-000000000002';
+const STRANGER = '00000000-0000-7000-8000-000000000003';
+await db.exec(`insert into auth.users values
+  ('${OWNER}','owner@resto.test'), ('${DEVICE}','hp-a@device.local'), ('${STRANGER}','x@x.test')`);
+const outlet = (await db.query(`select public.bootstrap_outlet('Resto Uji','OWNER@resto.test','Pak Owner') id`)).rows[0].id;
+await db.exec(`insert into public.devices (outlet_id, user_id, name, letter) values ('${outlet}','${DEVICE}','HP A','A')`);
+
+async function as(uid, sql, params) {
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`);
+  try { return await db.query(sql, params); } finally { await db.exec('reset role'); }
+}
+const count = async (uid, t) => Number((await as(uid, `select count(*) n from public.${t}`)).rows[0].n);
+
+let passed = 0;
+const check = async (name, fn) => { await fn(); passed++; console.log('  ✓', name); };
+
+await check('owner melihat 5 channel, perangkat juga, orang lain 0', async () => {
+  assert.equal(await count(OWNER, 'channels'), 5);
+  assert.equal(await count(DEVICE, 'channels'), 5);
+  assert.equal(await count(STRANGER, 'channels'), 0);
+});
+await check('bootstrap menolak outlet ganda untuk owner yang sama', async () => {
+  await assert.rejects(db.query(`select public.bootstrap_outlet('X','owner@resto.test','X')`));
+});
+await check('perangkat tidak bisa mengubah harga/menu', async () => {
+  await assert.rejects(as(DEVICE, `insert into public.menu_categories (outlet_id, name) values ($1, 'Hack')`, [outlet]));
+  const r = await as(DEVICE, `update public.channels set commission_bp = 0`);
+  assert.equal(r.affectedRows, 0);
+});
+
+// Data transaksi oleh perangkat
+const ids = (await db.query(`select
+  (select id from public.profiles where role='owner') owner_profile,
+  (select id from public.channels where code='dine_in') ch,
+  (select id from public.devices limit 1) dev,
+  (select id from public.money_accounts where kind='cash_drawer') drawer`)).rows[0];
+await db.exec(`insert into public.profiles (id, outlet_id, name, role) values ('00000000-0000-7000-8000-0000000000c1','${outlet}','Siti','cashier')`);
+const kasir = '00000000-0000-7000-8000-0000000000c1';
+await db.exec(`insert into public.menu_categories (id, outlet_id, name) values ('00000000-0000-7000-8000-0000000000a1','${outlet}','Makanan');
+  insert into public.menu_items (id, outlet_id, category_id, name) values ('00000000-0000-7000-8000-0000000000b1','${outlet}','00000000-0000-7000-8000-0000000000a1','Nasi Goreng');`);
+const SESSION = '00000000-0000-7000-8000-0000000000d1';
+const ORDER = '00000000-0000-7000-8000-0000000000e1';
+
+await check('perangkat buka kasir, buat bon, tambah item, bayar', async () => {
+  await as(DEVICE, `insert into public.cash_sessions (id, outlet_id, device_id, business_date, opened_by, opened_at, opening_cash)
+    values ($1,$2,$3,'2026-12-12',$4, now(), 200000)`, [SESSION, outlet, ids.dev, kasir]);
+  await as(DEVICE, `insert into public.orders (id, outlet_id, session_id, business_date, order_no, channel_id, status, opened_at, created_by, device_id)
+    values ($1,$2,$3,'2026-12-12','A-001',$4,'open', now(), $5, $6)`, [ORDER, outlet, SESSION, ids.ch, kasir, ids.dev]);
+  await as(DEVICE, `insert into public.order_items (outlet_id, order_id, menu_item_id, name_snapshot, unit_price_snapshot, qty)
+    values ($1,$2,'00000000-0000-7000-8000-0000000000b1','Nasi Goreng', 25000, 2)`, [outlet, ORDER]);
+  await as(DEVICE, `insert into public.payments (outlet_id, order_id, method, amount, cash_received, change, account_id, paid_at)
+    values ($1,$2,'cash',50000,50000,0,$3, now())`, [outlet, ORDER, ids.drawer]);
+  const r = await as(DEVICE, `update public.orders set status='paid', subtotal=50000, net_total=50000, paid_at=now() where id=$1`, [ORDER]);
+  assert.equal(r.affectedRows, 1);
+});
+await check('bon lunas tidak bisa diubah lagi, juga oleh owner', async () => {
+  assert.equal((await as(DEVICE, `update public.orders set net_total=1 where id=$1`, [ORDER])).affectedRows, 0);
+  assert.equal((await as(OWNER, `update public.orders set net_total=1 where id=$1`, [ORDER])).affectedRows, 0);
+  await assert.rejects(as(DEVICE, `insert into public.order_items (outlet_id, order_id, menu_item_id, name_snapshot, unit_price_snapshot, qty)
+    values ($1,$2,'00000000-0000-7000-8000-0000000000b1','Nasi Goreng', 25000, 1)`, [outlet, ORDER]));
+});
+await check('pembayaran kedua untuk bon yang sama ditolak kecuali ditandai ganda', async () => {
+  await assert.rejects(db.query(`insert into public.payments (outlet_id, order_id, method, amount, paid_at) values ($1,$2,'qris',50000, now())`, [outlet, ORDER]));
+  await db.query(`insert into public.payments (outlet_id, order_id, method, amount, paid_at, is_duplicate) values ($1,$2,'qris',50000, now(), true)`, [outlet, ORDER]);
+});
+await check('audit_log mencatat perubahan; hanya owner yang bisa membaca', async () => {
+  assert.ok(await count(OWNER, 'audit_log') >= 5);
+  assert.equal(await count(DEVICE, 'audit_log'), 0);
+});
+await check('uang keluar wajib akun asal + kategori', async () => {
+  await assert.rejects(db.query(`insert into public.cash_entries (outlet_id, business_date, type, amount, occurred_at, created_by)
+    values ($1,'2026-12-12','out',150000, now(), $2)`, [outlet, kasir]));
+});
+await check('updated_at diisi server dan naik saat update', async () => {
+  const before = (await db.query(`select updated_at from public.outlets`)).rows[0].updated_at;
+  await new Promise((r) => setTimeout(r, 5));
+  await db.exec(`update public.outlets set name = 'Resto Uji 2'`);
+  const after = (await db.query(`select updated_at from public.outlets`)).rows[0].updated_at;
+  assert.ok(after > before);
+});
+console.log(`\n${passed} cek RLS/skema lulus`);
