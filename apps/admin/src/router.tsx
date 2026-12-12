@@ -11,12 +11,12 @@ import { IncomePage } from './routes/income'
 const rootRoute = createRootRoute({ component: () => <Outlet /> })
 
 const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: HomePage })
-const usersRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pengguna', component: UsersPage })
-const expensesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pengeluaran', component: ExpensesPage })
-const expenseDetailRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pengeluaran/$id', component: ExpenseDetailPage })
-const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/hp', component: DevicesPage })
-const incomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pemasukan', component: IncomePage })
-const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/masuk', component: LoginPage })
+const usersRoute = createRoute({ getParentRoute: () => rootRoute, path: '/users', component: UsersPage })
+const expensesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/expenses', component: ExpensesPage })
+const expenseDetailRoute = createRoute({ getParentRoute: () => rootRoute, path: '/expenses/$id', component: ExpenseDetailPage })
+const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: '/devices', component: DevicesPage })
+const incomeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/income', component: IncomePage })
+const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage })
 
 export const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute, incomeRoute, expensesRoute, expenseDetailRoute, usersRoute, devicesRoute, loginRoute]) })
 

@@ -9,10 +9,10 @@ import { unwrap, useAction } from '@/lib/use-action'
 
 const NAV = [
   { to: '/', label: 'Ringkasan' },
-  { to: '/pemasukan', label: 'Pemasukan' },
-  { to: '/pengeluaran', label: 'Pengeluaran' },
-  { to: '/pengguna', label: 'Pengguna' },
-  { to: '/hp', label: 'HP kasir' },
+  { to: '/income', label: 'Pemasukan' },
+  { to: '/expenses', label: 'Pengeluaran' },
+  { to: '/users', label: 'Pengguna' },
+  { to: '/devices', label: 'HP kasir' },
 ] as const
 
 /** Kerangka halaman dashboard: wajib login owner, header + navigasi. */
@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: (owner: OwnerProfile) => Reac
 
   if (isLoading) return <p className="p-6 text-muted-foreground">Memuat…</p>
   if (error) return <p className="p-6 text-destructive">Gagal memuat: {error.message}</p>
-  if (!data?.owner) return <Navigate to="/masuk" />
+  if (!data?.owner) return <Navigate to="/login" />
 
   return (
     <div className="min-h-dvh bg-muted/40">

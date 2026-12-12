@@ -63,7 +63,7 @@ export function IncomeExpense() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Stat label="Pemasukan" value={total.income} color={config.income.color} />
         <Stat label="Pengeluaran" value={total.expense} color={config.expense.color} />
-        <Stat label="Selisih" value={total.income - total.expense} />
+        <Stat label="Selisih" value={total.income - total.expense} valueClass={diffClass(total.income - total.expense)} />
       </div>
 
       <Card>
@@ -112,7 +112,7 @@ export function IncomeExpense() {
                     <TableCell>{fmtLong(r.day)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatRupiah(r.income)}</TableCell>
                     <TableCell className="text-right tabular-nums">{formatRupiah(r.expense)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatRupiah(r.income - r.expense)}</TableCell>
+                    <TableCell className={`text-right tabular-nums ${diffClass(r.income - r.expense)}`}>{formatRupiah(r.income - r.expense)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -124,7 +124,12 @@ export function IncomeExpense() {
   )
 }
 
-function Stat({ label, value, color }: { label: string; value: number; color?: string }) {
+// Selisih minus merah, selain itu hijau.
+function diffClass(n: number) {
+  return n < 0 ? 'text-red-600' : 'text-green-600'
+}
+
+function Stat({ label, value, color, valueClass = '' }: { label: string; value: number; color?: string; valueClass?: string }) {
   return (
     <Card size="sm">
       <CardHeader>
@@ -132,7 +137,7 @@ function Stat({ label, value, color }: { label: string; value: number; color?: s
           {color && <span className="size-2.5 rounded-sm" style={{ background: color }} />}
           {label}
         </p>
-        <CardTitle className="text-2xl tabular-nums">{formatRupiah(value)}</CardTitle>
+        <CardTitle className={`text-2xl tabular-nums ${valueClass}`}>{formatRupiah(value)}</CardTitle>
       </CardHeader>
     </Card>
   )

@@ -19,7 +19,7 @@ export function ExpenseDetailPage() {
 }
 
 function Detail() {
-  const { id } = useParams({ from: '/pengeluaran/$id' })
+  const { id } = useParams({ from: '/expenses/$id' })
   const { data: e, isLoading, error } = useExpense(id)
   const urls = useNotaUrls(e?.photoPath ? [e.photoPath] : [])
   const url = e?.photoPath ? urls.data?.[e.photoPath] : undefined
@@ -29,13 +29,13 @@ function Detail() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Link to="/pengeluaran" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <Link to="/expenses" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> Pengeluaran
         </Link>
         {e && (
           <DeleteEntryButton
             kind="entry" id={e.id} name={e.name} amount={e.amount} title="Hapus pengeluaran?"
-            onDeleted={() => navigate({ to: '/pengeluaran' })}
+            onDeleted={() => navigate({ to: '/expenses' })}
           />
         )}
       </div>

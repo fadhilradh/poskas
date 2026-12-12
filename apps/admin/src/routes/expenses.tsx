@@ -54,7 +54,7 @@ function Expenses() {
                 <TableRow
                   key={e.id}
                   className="cursor-pointer"
-                  onClick={() => navigate({ to: '/pengeluaran/$id', params: { id: e.id } })}
+                  onClick={() => navigate({ to: '/expenses/$id', params: { id: e.id } })}
                 >
                   <TableCell className="pl-4">
                     <NotaThumb
@@ -65,7 +65,7 @@ function Expenses() {
                   </TableCell>
                   <TableCell className="font-medium">
                     <Link
-                      to="/pengeluaran/$id" params={{ id: e.id }} className="hover:underline"
+                      to="/expenses/$id" params={{ id: e.id }} className="hover:underline"
                       onClick={(ev) => ev.stopPropagation()}
                     >
                       {e.name}
