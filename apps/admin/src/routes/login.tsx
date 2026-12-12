@@ -1,3 +1,4 @@
+import { errorDetail, isNetworkError } from '@poskas/core'
 import { isValidUsername, normalizeUsername, usernameToEmail } from '@poskas/core'
 import { Navigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
@@ -24,7 +25,12 @@ export function LoginPage() {
     },
     {
       success: 'Berhasil masuk.',
-      error: (e) => (e instanceof TypeError ? 'Tidak ada koneksi internet. Coba lagi.' : 'Username atau kata sandi salah.'),
+      error: (e) =>
+        isNetworkError(e)
+          ? `Tidak ada koneksi internet. Coba lagi. (${errorDetail(e)})`
+          : /invalid login/i.test(errorDetail(e))
+            ? 'Username atau kata sandi salah.'
+            : `Gagal masuk: ${errorDetail(e)}`,
     },
   )
 

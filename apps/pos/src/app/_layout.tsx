@@ -1,3 +1,4 @@
+import '@/lib/polyfills';
 import '../global.css';
 
 import { PortalHost } from '@rn-primitives/portal';
@@ -62,12 +63,12 @@ function OpenError({ error }: { error: Error }) {
     SplashScreen.hideAsync();
   }, []);
 
-  // Pesan untuk kasir: tanpa kode error. Detail teknis dikirim ke Sentry (M1+).
+  // Detail error selalu tampil agar mudah dilacak (keputusan user 12 Des 2026).
   return (
     <View className="flex-1 justify-center gap-3 bg-background p-6">
       <Text variant="h3">Aplikasi belum bisa dibuka</Text>
       <Text className="text-lg">Tutup aplikasi lalu buka lagi. Bila masih begini, hubungi pemilik.</Text>
-      {__DEV__ && <Text className="text-sm text-destructive">{error.message}</Text>}
+      <Text className="text-sm text-destructive">{error.message}</Text>
     </View>
   );
 }

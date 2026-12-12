@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { errorDetail, isNetworkError } from '@poskas/core'
 
 /**
  * Pola wajib untuk setiap tombol yang memanggil API/database:
@@ -57,6 +58,8 @@ export class ShownError extends Error {}
 
 function errorText(e: unknown): string {
   if (e instanceof ShownError) return e.message
-  if (e instanceof TypeError) return 'Tidak ada koneksi internet. Coba lagi.'
-  return 'Gagal. Coba lagi.'
+  if (isNetworkError(e)) return `Tidak ada internet. Coba lagi. (${errorDetail(e)})`
+  // Tampilkan detail asli agar mudah dilacak (keputusan user 12 Des 2026).
+  console.error(e)
+  return `Gagal: ${errorDetail(e)}`
 }

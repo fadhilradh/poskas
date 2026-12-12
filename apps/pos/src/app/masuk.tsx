@@ -1,3 +1,4 @@
+import { errorDetail, isNetworkError } from '@poskas/core';
 import { isValidUsername, normalizeUsername, usernameToEmail } from '@poskas/core';
 import { Link, Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -30,9 +31,9 @@ export default function SignIn() {
       error: (e) =>
         e instanceof Error && /invalid login/i.test(e.message)
           ? 'Username atau password salah.'
-          : e instanceof TypeError || (e instanceof Error && /fetch|network/i.test(e.message))
-            ? 'Tidak ada internet. Coba lagi.'
-            : 'Gagal masuk. Coba lagi.',
+          : isNetworkError(e)
+            ? `Tidak ada internet. Coba lagi. (${errorDetail(e)})`
+            : `Gagal masuk: ${errorDetail(e)}`,
     },
   );
 

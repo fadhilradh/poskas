@@ -15,6 +15,7 @@ import { Text } from '@/components/ui/text';
 import { useSession } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { THEME } from '@/lib/theme';
+import { readBytes } from '@/lib/read-bytes';
 import { cn } from '@/lib/utils';
 import { useAction } from '@/lib/use-action';
 import { todayWib } from '@/lib/wib';
@@ -72,7 +73,7 @@ export default function NewExpense() {
       if (photo) {
         const ext = photo.mimeType === 'image/png' ? 'png' : photo.mimeType === 'image/webp' ? 'webp' : 'jpg';
         photoPath = `${member.outletId}/${id}.${ext}`;
-        const body = await (await fetch(photo.uri)).arrayBuffer();
+        const body = await readBytes(photo.uri);
         const up = await supabase.storage.from('nota').upload(photoPath, body, { contentType: photo.mimeType });
         if (up.error) throw up.error;
       }
