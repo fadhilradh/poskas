@@ -1,0 +1,14 @@
+# Dashboard owner (apps/admin) di Netlify. Env VITE_SUPABASE_URL dan VITE_SUPABASE_ANON_KEY diisi di Netlify UI.
+[build]
+  base = "/"
+  command = "pnpm --filter admin build"
+  publish = "apps/admin/dist"
+
+[build.environment]
+  NODE_VERSION = "26"
+
+# Halaman dibuat di browser (TanStack Router): semua alamat dilayani index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
