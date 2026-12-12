@@ -3,6 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 
 import { AppShell } from '@/components/app-shell'
+import { DeleteEntryButton } from '@/components/delete-dialog'
 import { NotaThumb } from '@/components/nota-preview'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -44,7 +45,8 @@ function Expenses() {
                 <TableHead>Kategori</TableHead>
                 <TableHead>Dicatat oleh</TableHead>
                 <TableHead>Waktu</TableHead>
-                <TableHead className="pr-4 text-right">Harga</TableHead>
+                <TableHead className="text-right">Harga</TableHead>
+                <TableHead className="w-12 pr-4" />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,7 +74,10 @@ function Expenses() {
                   <TableCell className="text-muted-foreground">{e.category ?? '-'}</TableCell>
                   <TableCell>{e.createdBy ?? '-'}</TableCell>
                   <TableCell className="tabular-nums text-muted-foreground">{when.format(new Date(e.occurredAt))}</TableCell>
-                  <TableCell className="pr-4 text-right font-medium tabular-nums">{formatRupiah(e.amount)}</TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{formatRupiah(e.amount)}</TableCell>
+                  <TableCell className="pr-4 text-right">
+                    <DeleteEntryButton kind="entry" id={e.id} name={e.name} amount={e.amount} title="Hapus pengeluaran?" />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -197,4 +197,18 @@ await check('kasir tanpa menu: quick_sale = bon lunas + bayar, nomor urut, aman 
   await assert.rejects(sale('00000000-0000-7000-8000-000000000004', '00000000-0000-7000-8000-0000000000e4')); // anggota
   await assert.rejects(as(DEVICE, `select * from public.device_codes`));
 });
+await check('admin hapus pemasukan: cancel_paid_order hanya owner, tercatat, tidak bisa dua kali', async () => {
+  const SALE = '00000000-0000-7000-8000-0000000000e2';
+  const cancel = (uid) => as(uid, `select public.cancel_paid_order($1, 'salah ketik')`, [SALE]);
+  await assert.rejects(cancel(DEVICE)); // HP kasir
+  await assert.rejects(cancel('00000000-0000-7000-8000-000000000004')); // anggota
+  const direct = await as(OWNER, `update public.orders set status='cancelled' where id=$1`, [SALE]);
+  assert.equal(direct.affectedRows ?? 0, 0); // bon lunas tidak bisa diubah langsung
+  await cancel(OWNER);
+  const o = (await db.query(`select status, cancel_reason, cancelled_by = approved_by same from public.orders where id=$1`, [SALE])).rows[0];
+  assert.deepEqual([o.status, o.cancel_reason, o.same], ['cancelled', 'salah ketik', true]);
+  await assert.rejects(cancel(OWNER)); // sudah dibatalkan
+  const audit = await db.query(`select count(*) n from public.audit_log where entity='orders' and entity_id=$1 and action='update'`, [SALE]);
+  assert.ok(Number(audit.rows[0].n) >= 1);
+});
 console.log(`\n${passed} cek RLS/skema lulus`);

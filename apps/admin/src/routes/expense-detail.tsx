@@ -1,9 +1,10 @@
 import { formatRupiah } from '@poskas/core'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { ArrowLeft, Maximize2 } from 'lucide-react'
 import { useState } from 'react'
 
 import { AppShell } from '@/components/app-shell'
+import { DeleteEntryButton } from '@/components/delete-dialog'
 import { NotaDialog, NotaImage } from '@/components/nota-preview'
 import { Card, CardContent } from '@/components/ui/card'
 import { fmtLong } from '@/lib/dates'
@@ -23,12 +24,21 @@ function Detail() {
   const urls = useNotaUrls(e?.photoPath ? [e.photoPath] : [])
   const url = e?.photoPath ? urls.data?.[e.photoPath] : undefined
   const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
 
   return (
     <div className="space-y-6">
-      <Link to="/pengeluaran" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4" /> Pengeluaran
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link to="/pengeluaran" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4" /> Pengeluaran
+        </Link>
+        {e && (
+          <DeleteEntryButton
+            kind="entry" id={e.id} name={e.name} amount={e.amount} title="Hapus pengeluaran?"
+            onDeleted={() => navigate({ to: '/pengeluaran' })}
+          />
+        )}
+      </div>
 
       {isLoading ? (
         <div className="h-64 animate-pulse rounded-xl bg-muted" />

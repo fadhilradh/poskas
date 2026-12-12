@@ -9,6 +9,7 @@ import { unwrap, useAction } from '@/lib/use-action'
 
 const NAV = [
   { to: '/', label: 'Ringkasan' },
+  { to: '/pemasukan', label: 'Pemasukan' },
   { to: '/pengeluaran', label: 'Pengeluaran' },
   { to: '/pengguna', label: 'Pengguna' },
   { to: '/hp', label: 'HP kasir' },
