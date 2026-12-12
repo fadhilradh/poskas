@@ -4,22 +4,23 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "preview": {
-      "channel": "preview",
-      "environment": "preview",
+    "base": {
+      "pnpm": "12.29.0",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       }
     },
+    "preview": {
+      "extends": "base",
+      "channel": "preview",
+      "environment": "preview"
+    },
     "production": {
+      "extends": "base",
       "channel": "production",
       "environment": "production",
-      "distribution": "internal",
-      "autoIncrement": true,
-      "android": {
-        "buildType": "apk"
-      }
+      "autoIncrement": true
     }
   },
   "submit": {}

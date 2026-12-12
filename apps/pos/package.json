@@ -47,7 +47,6 @@
     "@types/react": "~19.3.0",
     "babel-plugin-inline-import": "^3.0.0",
     "drizzle-kit": "^0.31.11",
-    "eas-cli": "^28.2.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -58,11 +57,11 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "build:apk": "eas build --platform android --profile production",
-    "build:apk:preview": "eas build --platform android --profile preview",
-    "update": "eas update --channel production --environment production",
-    "update:preview": "eas update --channel preview --environment preview",
-    "fingerprint": "eas fingerprint:generate --platform android"
+    "build:apk": "pnpm dlx eas-cli@^28 build --platform android --profile production",
+    "build:apk:preview": "pnpm dlx eas-cli@^28 build --platform android --profile preview",
+    "update": "pnpm dlx eas-cli@^28 update --channel production --environment production",
+    "update:preview": "pnpm dlx eas-cli@^28 update --channel preview --environment preview",
+    "fingerprint": "pnpm dlx eas-cli@^28 fingerprint:generate --platform android"
   },
   "private": true
 }
