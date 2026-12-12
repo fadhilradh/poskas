@@ -15,7 +15,14 @@ await db.exec(`
   create table auth.users (id uuid primary key, email text);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-  grant usage on schema public, auth to anon, authenticated;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  grant usage on schema public, auth, storage to anon, authenticated;
+  grant select, insert on storage.objects to authenticated;
   alter default privileges in schema public grant all on tables to anon, authenticated;
   alter default privileges in schema public grant usage, select on sequences to anon, authenticated;
 `);
@@ -106,5 +113,31 @@ await check('updated_at diisi server dan naik saat update', async () => {
   await db.exec(`update public.outlets set name = 'Resto Uji 2'`);
   const after = (await db.query(`select updated_at from public.outlets`)).rows[0].updated_at;
   assert.ok(after > before);
+});
+await check('grafik harian: pemasukan = penjualan + other_income, pengeluaran = cogs + opex', async () => {
+  const cat = (await db.query(`select id from public.cash_categories where type='out' and pnl_group in ('cogs','opex') limit 1`)).rows[0].id;
+  await db.query(`insert into public.cash_entries (outlet_id, business_date, type, category_id, amount, from_account_id, occurred_at, created_by)
+    values ($1,'2026-12-12','out',$2,30000,$3, now(), $4)`, [outlet, cat, ids.drawer, kasir]);
+  const rows = (await as(OWNER, `select day::text, income, expense from public.daily_income_expense('2026-12-11','2026-12-13')`)).rows;
+  assert.deepEqual(rows.map((r) => [r.day, Number(r.income), Number(r.expense)]),
+    [['2026-12-11', 0, 0], ['2026-12-12', 50000, 30000], ['2026-12-13', 0, 0]]);
+  const other = (await as(STRANGER, `select sum(income) s from public.daily_income_expense('2026-12-11','2026-12-13')`)).rows[0].s;
+  assert.equal(Number(other), 0);
+});
+await check('kelola pengguna: owner tambah/ubah kasir; tidak bisa jadi owner/nonaktifkan diri', async () => {
+  await as(OWNER, `insert into public.profiles (outlet_id, name, role) values ($1,'Budi','cashier')`, [outlet]);
+  await assert.rejects(as(OWNER, `insert into public.profiles (outlet_id, name, role) values ($1,'Palsu','owner')`, [outlet]));
+  await assert.rejects(as(OWNER, `insert into public.profiles (outlet_id, name, role, user_id) values ($1,'X','cashier',$2)`, [outlet, STRANGER]));
+  assert.equal((await as(OWNER, `update public.profiles set active=false where name='Budi'`)).affectedRows, 1);
+  await assert.rejects(as(OWNER, `update public.profiles set role='owner' where name='Budi'`));
+  await assert.rejects(as(OWNER, `update public.profiles set active=false where user_id=$1`, [OWNER]));
+  await assert.rejects(as(DEVICE, `insert into public.profiles (outlet_id, name, role) values ($1,'Hack','cashier')`, [outlet]));
+});
+await check('nota: HP unggah ke folder outletnya; orang lain tidak bisa lihat/unggah', async () => {
+  await as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/n1.jpg`]);
+  await assert.rejects(as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', 'lain/n2.jpg')`));
+  assert.equal(Number((await as(OWNER, `select count(*) n from storage.objects`)).rows[0].n), 1);
+  assert.equal(Number((await as(STRANGER, `select count(*) n from storage.objects`)).rows[0].n), 0);
+  await assert.rejects(as(STRANGER, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/x.jpg`]));
 });
 console.log(`\n${passed} cek RLS/skema lulus`);

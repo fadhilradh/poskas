@@ -1,64 +1,72 @@
 # HANDOFF - poskas (POS & pembukuan resto)
 
-Terakhir diupdate: 2026-12-12
+Terakhir diupdate: 2026-12-12 11:10
 
 ## Tujuan saat ini
-Membangun app POS kasir + dashboard owner sesuai spec (Claude Doc, rev 11): https://claude.ai/artifact/6bGkDUcWsCjL35VshSEyuv
-Sedang di **M0 Fondasi** (minggu 1 dari 8).
+App POS kasir (Expo) + dashboard owner (Vite) sesuai spec Claude Doc rev 11: https://claude.ai/artifact/6bGkDUcWsCjL35VshSEyuv
+M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP + alur kasir).
 
 ## Status
-- Selesai (M0, kode):
-  - Monorepo pnpm 12 + Turborepo; Node 26 LTS + pnpm dipasang di laptop (winget / npm -g).
-  - `packages/core`: rumus uang (subtotal, komisi bp, net, kembalian, uang laci, selisih, hitung pecahan), laba rugi, formatRupiah, uuidv7, nomor bon. 24 tes lulus.
-  - `supabase/migrations`: 001 skema 15 tabel, 002 RLS + audit trigger, 003 `bootstrap_outlet()`. Lulus 9 cek di PGlite (`pnpm test:db`).
-  - `apps/pos`: template Expo dibersihkan, skema Drizzle SQLite (salinan tabel + outbox + meta), layar "Kasir siap" yang baca/tulis SQLite. `expo export` Android OK, expo-doctor 20/20.
-  - `apps/admin`: login owner (email + kata sandi), tolak akun bukan owner, kerangka Ringkasan. `vite build` OK.
-- Belum (M0, butuh user):
-  - Project Supabase cloud belum dibuat → migrasi belum di-push, login belum dicoba sungguhan.
-  - App belum dicoba di HP asli (Expo Go / dev build).
+- Commit terakhir `05505cf` (M0 kode) di github.com/fadhilradh/poskas `main`. **Semua pekerjaan sesi 2 BELUM di-commit.**
+- Supabase `poskas-sg` ref `hhovirzoehhoeelneksk` (Singapore, org `hykojqcydxnqbtsqitsa`), linked. Migrasi 001-005 sudah di-push.
+- Owner: username `admin-ghc` (Auth email `admin-ghc@poskas.invalid`), outlet `ghc` (`45f9033f-...`). Password sementara hanya di chat sesi 2 (tidak di file). PIN owner belum diatur.
+- `.env` (URL + kunci publishable `sb_publishable_`) ada di `apps/admin` & `apps/pos`, ter-ignore; `.env.example` dibuat.
+- Dashboard (`apps/admin`, shadcn Nova/radix, light, aksen hijau, Sonner):
+  - `components/app-shell.tsx`: guard owner + nav Ringkasan / Pengeluaran / Pengguna.
+  - Ringkasan: grafik batang pemasukan vs pengeluaran harian (7/14/30 hari, Grafik/Tabel) + kartu total; RPC `daily_income_expense` (004). Warna #16a34a / #257de0 (lolos validator dataviz).
+  - `/pengguna`: tambah kasir (nama+PIN), ubah nama/PIN, nonaktif/aktifkan. Trigger `profiles_guard` (004).
+  - `/pengeluaran` + `/pengeluaran/$id`: cash_entries type=out, thumbnail nota (klik = dialog preview), detail + preview besar. Bucket privat `nota` (005), path `<outlet_id>/<file>`, signed URL 1 jam, tanpa update/delete. Belum ada data/foto: tampilan berisi foto belum dicek.
+  - Login username + `PasswordCredential` store agar browser menawarkan simpan password (belum dikonfirmasi user).
+- App kasir (`apps/pos`): RNR + NativeWind 4.2.7 / Tailwind 3.4 (dashboard tetap Tailwind 4, sudah dicek terpisah). Komponen `src/components/ui/{button,text,input,card,label}`, layar index & error pakai className. typecheck + `expo export` Android OK; belum dicoba di HP.
+- App kasir: `src/lib/use-action.ts` + `src/components/loading-button.tsx` + `<Toaster>` sonner-native 0.28 di `_layout` (dalam GestureHandlerRootView). Belum dipakai di layar mana pun.
+- EAS (sesi 3): akun Expo `fadhilradh`, project `@fadhilradh/poskas` id `149cbd6c-7311-44db-9f1e-982be53eee3c`. expo-updates 58, `runtimeVersion` policy fingerprint, `updates.url` u.expo.dev. `eas.json`: profil preview/production → APK, channel sama dengan nama profil. Env EAS `EXPO_PUBLIC_SUPABASE_URL/ANON_KEY` (preview+production; `.env` tidak ikut upload build). `src/lib/use-auto-update.ts`: cek+unduh saat app kembali ke depan (≤ tiap 15 mnt), reload pada resume berikutnya. **APK pertama belum dibangun.**
+- Tes: core 30 (vitest), `pnpm test:db` 12 cek (PGlite, ada stub storage).
 
 ## Langkah berikutnya
-1. User buat project Supabase (region Singapore), kirim URL + anon key → isi `apps/admin/.env` + `apps/pos/.env` (lihat `.env.example`).
-2. User jalankan `! pnpm exec supabase login` lalu `supabase link --project-ref <ref>`; `pnpm exec supabase db push`.
-3. Buat akun owner di Auth > Users, lalu SQL editor: `select public.bootstrap_outlet('<nama resto>', '<email>', '<nama owner>');`
-4. Coba login dashboard (`pnpm dev:admin`) dan app di HP (`pnpm dev:pos`, Expo Go / dev build).
-5. Mulai M1: pendaftaran HP via QR (Edge Function `register_device`), pilih nama + PIN (PBKDF2), buka kasir, beranda meja, pesanan, bayar.
+1. Tanya user: commit + push semua perubahan sesi 2?
+2. User coba: login (tawaran simpan password), atur PIN owner di /pengguna, tambah kasir.
+3. Sarankan user pause/hapus project Sydney `gijshjbsgszzdhnyrjat` (kosong; batas 2 project gratis).
+4. `pnpm build:apk` (di apps/pos) setelah user setuju → instal APK di HP. Sesudahnya perubahan JS cukup `pnpm update`; cek `pnpm fingerprint` bila ragu perlu APK baru. Keranjang pesanan wajib disimpan di SQLite (auto-update me-reload app saat resume).
+5. M1: daftar HP via QR (Edge Function `register_device`, akun perangkat pola `usernameToEmail`), pilih nama + PIN (verifyPin; Hermes tanpa crypto.subtle → kandidat @noble/hashes), buka kasir, meja, pesanan, bayar; input uang keluar + unggah foto ke bucket `nota`.
 
 ## Keputusan penting
-- Folder `C:\azx\poskas`, repo GitHub privat `fadhilradh/poskas` - pilihan user.
-- Supabase cloud gratis (bukan lokal/Docker) - Docker belum terpasang.
-- `nodeLinker: hoisted` - paling aman untuk Expo native modules.
-- Kasir tidak punya akun Auth; hanya owner (profiles.user_id) dan akun perangkat (devices.user_id) yang login. `auth_outlet_id()` mencari outlet dari keduanya.
-- `orders`/`cash_entries` menyimpan salinan `business_date` dari sesi agar indeks laporan `(outlet_id, business_date)` jalan.
-- RLS: bon hanya bisa diubah selama `status='open'` (owner pun tidak bisa ubah bon lunas langsung); pembayaran kedua untuk bon sama hanya masuk bila `is_duplicate=true` (diisi sync_push di M2).
-- Tambahan kolom di luar spec: devices.letter (huruf nomor bon), devices.revoked_at, orders.cancel_reason/approved_by, order_items.cancel_reason, payments.account_id/is_duplicate/paid_by/paid_at, cash_sessions.approved_by.
-- Kategori uang awal: Belanja sayur, Daging, Galon = bahan baku (cogs); Gas, Listrik, Gaji, Lainnya = operasional (opex). Asumsi, owner bisa ubah.
-- pnpm permissions: esbuild boleh build; tawaran "skills" dari expo-sqlite & @tanstack/react-router ditolak.
+- Login pakai username → `usernameToEmail()` (`packages/core/src/username.ts`) = `<u>@poskas.invalid`; reset password lewat Admin API, bukan email.
+- Tombol yang memanggil API/DB: `useAction` + `LoadingButton` (nonaktif+spinner → snackbar → aktif). Aturan di CLAUDE.md.
+- Teks UI tanpa subtitle/keterangan/sapaan (user: "terlihat sangat AI"). Aturan di CLAUDE.md + memory.
+- PIN: PBKDF2-SHA256 100k, `pbkdf2$iter$salt$hash` (`packages/core/src/pin.ts`), di-hash di klien.
+- Pemasukan = penjualan bersih + other_income; pengeluaran = cogs + opex (sama dengan profitAndLoss).
+- Supabase cloud gratis, region Singapore (pilihan user); `nodeLinker: hoisted`.
+- Kasir tanpa akun Auth; hanya owner & akun perangkat login. Bon lunas tidak bisa diubah (RLS).
+- Kategori uang awal: sayur/daging/galon = cogs; gas/listrik/gaji/lainnya = opex (asumsi).
 
 ## Cara menjalankan
-- Bash: `export PATH="/c/Program Files/nodejs:$(cygpath "$APPDATA")/npm:$PATH"` dulu.
-- `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm --filter admin build`
-- Cek bundle app tanpa HP: `cd apps/pos && CI=1 pnpm exec expo export --platform android --output-dir ../../.tmp-export`
+- Bash: `export PATH="/c/Program Files/nodejs:$(cygpath "$APPDATA")/npm:$PATH"`
+- `pnpm test`, `pnpm test:db`, `pnpm typecheck`, `pnpm --filter admin build`, `pnpm dev:admin` (localhost:5173)
+- Bundle HP: di `apps/pos`: `CI=1 pnpm exec expo export --platform android --output-dir <folder scratch>`
+- Supabase: `pnpm exec supabase db push --remote --yes`; query `supabase db query --remote [--read-only] "<sql>"`
+- Komponen web: `pnpm dlx shadcn@latest add <nama> -y` di `apps/admin`.
+- Komponen HP: unduh `https://reactnativereusables.com/r/nativewind/<nama>.json`, tulis `files[].content` ke `src/components/ui/`, deps via `pnpm exec expo install`.
 
 ## Jebakan yang diketahui
-- PowerShell memblokir `pnpm.ps1` (execution policy) → pakai Bash dengan PATH di atas.
-- `npx expo ...` di Git Bash salah resolve path → pakai `pnpm exec expo ...`.
-- PGlite tidak punya ekstensi pgcrypto → jangan `create extension pgcrypto` (gen_random_uuid sudah bawaan).
-- TS 7 di admin menolak `baseUrl` di tsconfig; pakai `paths` saja.
-- Peer warning `@react-native/metro-config` 0.89 vs 0.88.2: expo-doctor tetap 20/20, abaikan dulu.
+- CLI RNR / `shadcn add` untuk HP gagal: `npx expo install` salah resolve bin expo hoisted (`apps/expo/bin/cli`) → pakai cara unduh JSON di atas.
+- `node -e` + `String.replace`: `$$`, `` $` `` dan `$'` di teks pengganti diartikan khusus (pernah merusak HANDOFF.md) → pakai Edit/Write atau split/join.
+- Vite dev server bisa menyimpan modul kosong bila file ditulis ulang saat jalan → restart `pnpm dev:admin`.
+- Supabase CLI 3.6: default lokal → wajib `--remote`; tulis perlu `--yes`; config di `supabase/config.jsonc`.
+- TS 6 (pos) memeriksa import CSS → `declare module '*.css'` di `nativewind-env.d.ts`. TS 7 (admin) menolak `baseUrl`.
+- PowerShell blokir `pnpm.ps1` → pakai Bash. PGlite tanpa pgcrypto. Peer warning metro-config 0.89 vs 0.88.2 diabaikan.
+- Admin API: service_role legacy JWT hanya di variabel shell. DB password hanya user yang tahu.
 
-## Pertanyaan terbuka (dari spec, jawab sebelum M1/M3)
-- Uang ojol: masuk "Saldo ojol" dulu lalu dicairkan, atau langsung ke rekening? (ada komentar di doc)
-- Satu bon satu metode bayar (tidak campur tunai + QRIS) cukup?
-- Siapa yang boleh catat Uang Keluar?
-- Pernah buka lewat tengah malam?
-- Nama resto + komisi tiap ojol (untuk bootstrap/pengaturan).
+## Pertanyaan terbuka (sebelum M1/M3)
+- Uang ojol: "Saldo ojol" dulu atau langsung rekening? Komisi tiap ojol (saat ini 0 bp).
+- Satu bon satu metode bayar cukup? Siapa boleh catat Uang Keluar? Pernah buka lewat tengah malam?
 
 ## File kunci
-- `packages/core/src/money.ts` - semua hitungan uang
-- `supabase/migrations/*.sql` - skema, RLS, bootstrap; `supabase/tests/rls.test.mjs` - ujinya
-- `apps/pos/src/db/schema.ts` - skema SQLite HP; `apps/pos/drizzle/` - migrasi hasil generate
-- `apps/admin/src/lib/auth.ts` - login + cek owner
+- `packages/core/src/{money,pnl,username,pin}.ts` - logika bersama + tes di `packages/core/test`
+- `supabase/migrations/2026121200000{1..5}_*.sql`; `supabase/tests/rls.test.mjs`
+- `apps/admin/src/lib/{use-action,expenses,dates,auth}.ts`, `src/components/{app-shell,income-expense,nota-preview,loading-button}.tsx`, `src/routes/*`
+- `apps/pos/src/{global.css,lib/theme.ts,components/ui}`, `tailwind.config.js`, `babel.config.js`, `metro.config.js`
 
 ## Riwayat sesi (5 terakhir)
-- 2026-12-12: M0 dimulai: monorepo, core + tes, migrasi + RLS + tes PGlite, kerangka app kasir & dashboard.
+- 2026-12-12 (3): useAction/LoadingButton/sonner-native di HP; expo-updates + EAS Update (fingerprint, env EAS, auto-update saat resume).
+- 2026-12-12 (2): Supabase SG + owner; shadcn hijau; login username; useAction+snackbar; grafik harian; Pengguna; Pengeluaran + bucket nota; RNR+NativeWind di HP; simpan password.
+- 2026-12-12 (1): M0: monorepo, core + tes, migrasi + RLS + PGlite, kerangka app kasir & dashboard, push GitHub.

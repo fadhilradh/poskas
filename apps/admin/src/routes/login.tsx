@@ -1,73 +1,112 @@
+import { isValidUsername, normalizeUsername, usernameToEmail } from '@poskas/core'
 import { Navigate } from '@tanstack/react-router'
 import { useState, type FormEvent } from 'react'
 
+import { LoadingButton } from '@/components/loading-button'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { useOwner } from '@/lib/auth'
+import { unwrap, useAction } from '@/lib/use-action'
 import { supabase, supabaseConfigured } from '@/lib/supabase'
 
 export function LoginPage() {
   const { data } = useOwner()
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const login = useAction(
+    async () => {
+      if (!isValidUsername(normalizeUsername(username))) throw new Error('username')
+      unwrap(await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password }))
+      void rememberPassword(normalizeUsername(username), password)
+    },
+    {
+      success: 'Berhasil masuk.',
+      error: (e) => (e instanceof TypeError ? 'Tidak ada koneksi internet. Coba lagi.' : 'Username atau kata sandi salah.'),
+    },
+  )
 
   if (data?.owner) return <Navigate to="/" />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true)
-    setError(null)
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
-    setBusy(false)
-    if (error) setError('Email atau kata sandi salah.')
+    const res = await login.run()
+    setFailed(!res.ok)
   }
 
   const notOwner = data?.session && !data.owner
 
   return (
-    <main className="min-h-dvh grid place-items-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm space-y-4">
-        <div>
-          <h1 className="text-xl font-semibold">Masuk dashboard</h1>
-          <p className="text-sm text-gray-500">Khusus pemilik resto.</p>
-        </div>
-        {!supabaseConfigured && (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-            Supabase belum diatur. Isi <code>apps/admin/.env</code> dari <code>.env.example</code>.
-          </p>
-        )}
-        {notOwner && (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-            Akun ini bukan akun pemilik.{' '}
-            <button type="button" className="underline" onClick={() => supabase.auth.signOut()}>
-              Keluar
-            </button>
-          </p>
-        )}
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Email</span>
-          <input
-            type="email" required autoComplete="email" value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-green-600"
-          />
-        </label>
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Kata sandi</span>
-          <input
-            type="password" required autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-green-600"
-          />
-        </label>
-        {error && <p className="text-sm text-red-700">{error}</p>}
-        <button
-          disabled={busy || !supabaseConfigured}
-          className="w-full rounded-lg bg-green-600 py-2.5 font-medium text-white disabled:opacity-50"
-        >
-          {busy ? 'Masuk…' : 'Masuk'}
-        </button>
-      </form>
+    <main className="grid min-h-dvh place-items-center bg-muted/40 p-4">
+      <Card className="w-full max-w-sm">
+        <form method="post" onSubmit={submit} className="contents">
+          <CardHeader>
+            <CardTitle className="text-xl">Masuk dashboard</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!supabaseConfigured && (
+              <Alert>
+                <AlertDescription>
+                  Supabase belum diatur. Isi <code>apps/admin/.env</code> dari <code>.env.example</code>.
+                </AlertDescription>
+              </Alert>
+            )}
+            {notOwner && (
+              <Alert>
+                <AlertDescription>
+                  <span>
+                    Akun ini bukan akun pemilik.{' '}
+                    <button type="button" className="underline" onClick={() => supabase.auth.signOut()}>
+                      Keluar
+                    </button>
+                  </span>
+                </AlertDescription>
+              </Alert>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username" name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false}
+                value={username} onChange={(e) => setUsername(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Kata sandi</Label>
+              <Input
+                id="password" name="password" type="password" required autoComplete="current-password" value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={failed || undefined}
+              />
+            </div>
+          </CardContent>
+          <CardFooter>
+            <LoadingButton
+              type="submit" size="lg" className="w-full"
+              loading={login.pending} loadingText="Masuk…" disabled={!supabaseConfigured}
+            >
+              Masuk
+            </LoadingButton>
+          </CardFooter>
+        </form>
+      </Card>
     </main>
   )
+}
+
+/**
+ * Minta browser menyimpan password. Login SPA (tanpa pindah halaman) sering tidak
+ * dikenali sebagai login berhasil, jadi simpan eksplisit lewat Credential Management API
+ * (Chrome/Edge). Browser lain tetap memakai deteksi form biasa (name + autocomplete).
+ */
+async function rememberPassword(id: string, password: string) {
+  const PC = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string }) => Credential })
+    .PasswordCredential
+  if (!PC || !navigator.credentials?.store) return
+  try {
+    await navigator.credentials.store(new PC({ id, password }))
+  } catch {
+    // Pengguna menolak atau browser tidak mendukung: abaikan.
+  }
 }

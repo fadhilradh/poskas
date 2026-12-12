@@ -25,6 +25,9 @@ Spec lengkap (sumber kebenaran): Claude Doc "Tech Spec — POS & Pembukuan Resto
 - Bon lunas tidak pernah diubah; koreksi hanya lewat pembatalan tercatat (RPC + PIN owner).
 - App kasir: hanya kata sehari-hari dari kamus kata di spec, tanpa istilah asing/pembukuan. Konsep laba rugi hanya di dashboard.
 - Hitungan uang ditulis sekali di `packages/core` dan wajib ada tesnya.
+- Setiap tombol yang memanggil API/database: nonaktif + loading selama proses → snackbar berhasil/gagal → baru aktif lagi; klik ganda diabaikan. Web: `useAction` (`apps/admin/src/lib/use-action.ts`) + `LoadingButton` + toast Sonner. App kasir: pola yang sama (dibuat saat UI Android dipasang).
+- Teks UI: tanpa subtitle/keterangan penjelas di bawah judul dan tanpa sapaan ("Khusus pemilik resto.", "Halo, ..." dll. ditolak user). Hanya judul, label, data, aksi, dan pesan error yang memberi langkah.
+- UI web: shadcn light, aksen hijau (`apps/admin/src/index.css`). Login pakai username → `usernameToEmail()` di `packages/core`.
 - Rahasia (anon key, URL) di `.env` per app, tidak di-commit; service_role key tidak boleh masuk app/dashboard.
 - Shell Windows: PATH Node belum tentu ada di sesi Bash; awali dengan `export PATH="/c/Program Files/nodejs:$(cygpath "$APPDATA")/npm:$PATH"`.
 - Balas user dalam Bahasa Indonesia; tanya bila ragu.

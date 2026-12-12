@@ -2,10 +2,13 @@ import { formatRupiah } from '@poskas/core';
 import { count, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Card, CardContent } from '@/components/ui/card';
+import { Text } from '@/components/ui/text';
 import { db, schema } from '@/db/client';
+import { cn } from '@/lib/utils';
 
 /** Layar sementara M0: bukti app terhubung ke SQLite. Diganti beranda meja di M1. */
 export default function Home() {
@@ -27,38 +30,27 @@ export default function Home() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.card}>
-        <Text style={styles.check}>✓</Text>
-        <Text style={styles.title}>Kasir siap</Text>
-        <Text style={styles.body}>Data tersimpan di HP ini.</Text>
-      </View>
-      <View style={styles.rows}>
+    <SafeAreaView className="flex-1 gap-4 bg-muted p-5">
+      <Card className="items-center">
+        <CardContent className="items-center gap-1">
+          <Text className="text-6xl text-primary">✓</Text>
+          <Text variant="h3">Kasir siap</Text>
+        </CardContent>
+      </Card>
+      <Card className="py-0">
         <Row label="App dibuka" value={`${opened[0]?.value ?? '-'} kali`} />
         <Row label="Catatan belum terkirim" value={String(pending[0]?.n ?? 0)} />
-        <Row label="Contoh uang" value={formatRupiah(87000)} />
-      </View>
+        <Row label="Contoh uang" value={formatRupiah(87000)} last />
+      </Card>
     </SafeAreaView>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
+    <View className={cn('flex-row justify-between px-5 py-4', !last && 'border-b border-border')}>
+      <Text className="text-lg text-muted-foreground">{label}</Text>
+      <Text className="text-lg font-bold">{value}</Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f6f7f6', padding: 20, gap: 20 },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 24, alignItems: 'center', gap: 6 },
-  check: { fontSize: 56, color: '#16a34a' },
-  title: { fontSize: 28, fontWeight: '700', color: '#111' },
-  body: { fontSize: 18, color: '#444' },
-  rows: { backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 20 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#eee' },
-  label: { fontSize: 18, color: '#444' },
-  value: { fontSize: 18, fontWeight: '700', color: '#111' },
-});
