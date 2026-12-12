@@ -13,6 +13,7 @@ export default function Start() {
   if (s.status === 'loading') return null;
   if (s.status === 'signedOut') return <Redirect href="/masuk" />;
   if (s.status === 'member') return <Redirect href="/anggota" />;
+  if (s.status === 'device') return <Redirect href="/kasir" />;
   return <Unsupported />;
 }
 
@@ -25,7 +26,7 @@ function Unsupported() {
     <SafeAreaView className="flex-1 items-center justify-center bg-background p-6">
       <View className="w-full max-w-sm gap-4">
         <Text variant="h3" className="text-center">Akun ini tidak bisa dipakai di HP</Text>
-        <Text className="text-center text-muted-foreground">Akun ini nonaktif atau bukan anggota/admin. Hubungi admin.</Text>
+        <Text className="text-center text-muted-foreground">Akun atau HP ini nonaktif. Hubungi admin.</Text>
         <LoadingButton variant="outline" loading={signOut.pending} onPress={() => signOut.run()}>Keluar</LoadingButton>
       </View>
     </SafeAreaView>

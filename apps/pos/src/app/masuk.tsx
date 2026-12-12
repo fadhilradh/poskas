@@ -1,10 +1,11 @@
 import { isValidUsername, normalizeUsername, usernameToEmail } from '@poskas/core';
-import { Redirect } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingButton } from '@/components/loading-button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Text } from '@/components/ui/text';
@@ -36,6 +37,7 @@ export default function SignIn() {
   );
 
   if (s.status === 'member') return <Redirect href="/anggota" />;
+  if (s.status === 'device') return <Redirect href="/kasir" />;
   if (s.status === 'unsupported') return <Redirect href="/" />;
 
   return (
@@ -65,6 +67,11 @@ export default function SignIn() {
             <LoadingButton size="lg" className="h-12" disabled={!valid} loading={signIn.pending} onPress={() => signIn.run()}>
               Masuk
             </LoadingButton>
+            <Link href="/daftar-hp" asChild>
+              <Button variant="link">
+                <Text>Daftarkan HP kasir</Text>
+              </Button>
+            </Link>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

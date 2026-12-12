@@ -11,6 +11,7 @@ const NAV = [
   { to: '/', label: 'Ringkasan' },
   { to: '/pengeluaran', label: 'Pengeluaran' },
   { to: '/pengguna', label: 'Pengguna' },
+  { to: '/hp', label: 'HP kasir' },
 ] as const
 
 /** Kerangka halaman dashboard: wajib login owner, header + navigasi. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPin, isValidPin, verifyPin } from '../src/pin';
+import { deriveJs, hashPin, isValidPin, verifyPin } from '../src/pin';
 
 describe('pin', () => {
   it('hanya 4-6 angka', () => {
@@ -20,5 +20,13 @@ describe('pin', () => {
 
   it('menolak PIN tidak valid', async () => {
     await expect(hashPin('12')).rejects.toThrow();
+  });
+
+  it('PBKDF2 JS (HP tanpa WebCrypto) sama dengan WebCrypto', async () => {
+    const stored = await hashPin('2468', 1000);
+    const [, , saltB64, hashB64] = stored.split('$');
+    const salt = Uint8Array.from(atob(saltB64!), (c) => c.charCodeAt(0));
+    const js = await deriveJs('2468', salt, 1000);
+    expect(btoa(String.fromCharCode(...js))).toBe(hashB64);
   });
 });

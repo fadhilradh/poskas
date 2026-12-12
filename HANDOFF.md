@@ -1,13 +1,14 @@
 # HANDOFF - poskas (POS & pembukuan resto)
 
-Terakhir diupdate: 2026-12-12 (sesi 3, role anggota)
+Terakhir diupdate: 2026-12-12 (sesi 3, kasir tahap sementara)
 
 ## Tujuan saat ini
 App POS kasir (Expo) + dashboard owner (Vite) sesuai spec Claude Doc rev 11: https://claude.ai/artifact/6bGkDUcWsCjL35VshSEyuv
 M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP + alur kasir).
 
 ## Status
-- Commit terakhir `37486b3` (role anggota DB + form Tipe). Belum di-commit: migrasi 007, Edge Function `member_login`, login anggota di dashboard, layar anggota di HP, tes 007.
+- Commit terakhir `487b6e0` (login anggota + catat pengeluaran, sudah di-push). BELUM di-commit: kasir tahap sementara (lihat bawah) + form pengeluaran tombol "Kirim" + petunjuk "Isi semua yang wajib untuk mengirim."
+- Kasir tahap sementara (user 2026-12-12: tanpa menu dulu, total saja lalu submit; spec rev 21): migrasi 009 (`device_codes` + RPC `quick_sale` = bon lunas tanpa item + payment, nomor A-001 per HP per hari, idempoten per id) - SUDAH di-push. Edge Function `device_pair` (create = owner buat HP/kode 8 huruf 10 menit; claim = HP tukar kode jadi akun `device-<id>@poskas.invalid`) - SUDAH deploy (`--no-verify-jwt`; dicek: kode palsu & non-owner ditolak). Dashboard `/hp` (HP kasir: tambah, QR + kode, sambungkan ulang; react-qr-code). App: `daftar-hp.tsx` (pindai QR expo-camera / ketik kode), session status `device`, `kasir/{_layout,index(pilih nama),pin(keypad),jual(buka kasir + total + Tunai/QRIS + Kirim + daftar hari ini; tablet ≥768px 2 kolom)}`, `lib/{cashier,cashiers,functions}`. PIN: core `deriveJs` (@noble/hashes 1.8) bila tanpa crypto.subtle. Tes DB 14, core 31, typecheck OK. Belum dites di browser.
 - Supabase `poskas-sg` ref `hhovirzoehhoeelneksk` (Singapore, org `hykojqcydxnqbtsqitsa`), linked. Migrasi 001-008 sudah di-push. Edge Function `member_login` sudah di-deploy (`pnpm exec supabase functions deploy member_login --use-api --yes`, perlu izin user). Admin juga bisa login di app HP dan catat pengeluaran (layar sama dengan anggota). Teks app: "Catat pengeluaran" (bukan "uang keluar"). Form: Jumlah, Untuk (ketik bebas → kolom `cash_entries.purpose`, migrasi 008; kategori otomatis "Lainnya"/opex), Uang dari Cash (default, = Laci)/Rekening, Foto bukti (wajib; teks "nota" diganti "bukti" di app & dashboard, bucket tetap `nota`), Catatan (tidak wajib); tombol Catat pengeluaran & Simpan menempel di bawah. Dashboard menampilkan purpose sebagai nama pengeluaran.
 - Owner: username `admin-ghc` (Auth email `admin-ghc@poskas.invalid`), outlet `ghc` (`45f9033f-...`). Password sementara hanya di chat sesi 2 (tidak di file). PIN owner belum diatur.
 - `.env` (URL + kunci publishable `sb_publishable_`) ada di `apps/admin` & `apps/pos`, ter-ignore; `.env.example` dibuat.
@@ -25,7 +26,7 @@ M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP +
 - Tes: core 30 (vitest), `pnpm test:db` 13 cek (PGlite, ada stub storage).
 
 ## Langkah berikutnya
-1. Login anggota + catat pengeluaran SUDAH dites di 8090 (anggota1, dengan & tanpa foto) dan tampil di dashboard /pengeluaran. Nama app "Poskas" (app.json; dev server perlu restart agar judul tab berubah). Toast app di atas (tidak menutup tombol bawah). Berikutnya M1 kasir: HP/tablet kasir via QR + pilih nama + PIN, UI POS responsif HP & tablet.
+1. Migrasi 009 + device_pair sudah terpasang. USER (bukan Claude: kode/PIN = kredensial yang dikirim/diverifikasi) di dashboard /hp Tambah HP → di 8090 Daftarkan HP kasir → ketik kode → pilih kasir + PIN (atur PIN kasir di /pengguna). Claude lalu tes buka kasir, kirim penjualan, tampilan HP & tablet. Lalu tutup kasir (M3) dan offline.
 2. User coba: login (tawaran simpan password), atur PIN owner di /pengguna, tambah pengguna.
 3. Sarankan user pause/hapus project Sydney `gijshjbsgszzdhnyrjat` (kosong; batas 2 project gratis).
 4. Build APK hanya setelah app dicek jalan di lokal (`pnpm web` + `pnpm web:proxy` di apps/pos → http://localhost:8090). Lalu `pnpm build:apk` (di apps/pos) setelah user setuju → instal APK di HP. Sesudahnya perubahan JS cukup `pnpm update`; cek `pnpm fingerprint` bila ragu perlu APK baru. Keranjang pesanan wajib disimpan di SQLite (auto-update me-reload app saat resume).

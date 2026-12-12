@@ -55,7 +55,11 @@ export function unwrap<R extends { data?: unknown; error: { message: string } | 
   return res.data as Exclude<R['data'], undefined>;
 }
 
+/** Error yang pesannya aman ditampilkan apa adanya (mis. pesan dari Edge Function). */
+export class ShownError extends Error {}
+
 function errorText(e: unknown): string {
+  if (e instanceof ShownError) return e.message;
   // fetch di React Native melempar TypeError "Network request failed" saat offline.
   if (e instanceof TypeError) return 'Tidak ada internet. Coba lagi.';
   return 'Gagal. Coba lagi.';

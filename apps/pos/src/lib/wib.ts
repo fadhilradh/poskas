@@ -12,3 +12,8 @@ export function fmtWib(iso: string): string {
   const mm = String(d.getUTCMinutes()).padStart(2, '0');
   return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${hh}.${mm}`;
 }
+
+/** "14.05" (jam WIB) dari timestamp ISO. */
+export function timeWib(iso: string): string {
+  return fmtWib(iso).split(', ')[1] ?? '';
+}

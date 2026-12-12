@@ -183,4 +183,18 @@ await check('nota: HP unggah ke folder outletnya; orang lain tidak bisa lihat/un
   assert.equal(Number((await as(STRANGER, `select count(*) n from storage.objects`)).rows[0].n), 0);
   await assert.rejects(as(STRANGER, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/x.jpg`]));
 });
+await check('kasir tanpa menu: quick_sale = bon lunas + bayar, nomor urut, aman diulang', async () => {
+  const SALE = '00000000-0000-7000-8000-0000000000e2';
+  const sale = (uid, id, method = 'qris', who = kasir) =>
+    as(uid, `select public.quick_sale($1,$2,35000,$3,$4, now()) no`, [id, SESSION, method, who]);
+  assert.equal((await sale(DEVICE, SALE)).rows[0].no, 'A-002');
+  assert.equal((await sale(DEVICE, SALE)).rows[0].no, 'A-002'); // kirim ulang tidak dobel
+  const o = (await db.query(`select status, net_total, (select count(*) from public.payments p where p.order_id=o.id) n,
+    (select m.kind from public.payments p join public.money_accounts m on m.id=p.account_id where p.order_id=o.id) kind
+    from public.orders o where id=$1`, [SALE])).rows[0];
+  assert.deepEqual([o.status, Number(o.net_total), Number(o.n), o.kind], ['paid', 35000, 1, 'bank']);
+  await assert.rejects(sale(DEVICE, '00000000-0000-7000-8000-0000000000e3', 'cash', ids.owner_profile)); // bukan kasir
+  await assert.rejects(sale('00000000-0000-7000-8000-000000000004', '00000000-0000-7000-8000-0000000000e4')); // anggota
+  await assert.rejects(as(DEVICE, `select * from public.device_codes`));
+});
 console.log(`\n${passed} cek RLS/skema lulus`);

@@ -93,7 +93,7 @@ export default function NewExpense() {
       if (error) throw error;
       router.back();
     },
-    { success: 'Pengeluaran tercatat.' },
+    { success: 'Pengeluaran terkirim.' },
   );
 
   return (
@@ -187,9 +187,10 @@ export default function NewExpense() {
                 </View>
               </ScrollView>
 
-              <View className="border-t border-border bg-background p-4">
-                <LoadingButton size="lg" className="h-14" disabled={!valid} loading={save.pending} loadingText="Menyimpan..." onPress={() => save.run()}>
-                  <Text className="text-lg">Simpan</Text>
+              <View className="gap-2 border-t border-border bg-background p-4">
+                {!valid && <Text className="text-center text-sm text-muted-foreground">Isi semua yang wajib untuk mengirim.</Text>}
+                <LoadingButton size="lg" className="h-14" disabled={!valid} loading={save.pending} loadingText="Mengirim..." onPress={() => save.run()}>
+                  <Text className="text-lg">Kirim</Text>
                 </LoadingButton>
               </View>
             </>
