@@ -1,14 +1,14 @@
 # HANDOFF - poskas (POS & pembukuan resto)
 
-Terakhir diupdate: 2026-12-12 11:10
+Terakhir diupdate: 2026-12-12 (sesi 3, role anggota)
 
 ## Tujuan saat ini
 App POS kasir (Expo) + dashboard owner (Vite) sesuai spec Claude Doc rev 11: https://claude.ai/artifact/6bGkDUcWsCjL35VshSEyuv
 M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP + alur kasir).
 
 ## Status
-- Commit terakhir `05505cf` (M0 kode) di github.com/fadhilradh/poskas `main`. **Semua pekerjaan sesi 2 BELUM di-commit.**
-- Supabase `poskas-sg` ref `hhovirzoehhoeelneksk` (Singapore, org `hykojqcydxnqbtsqitsa`), linked. Migrasi 001-005 sudah di-push.
+- Commit terakhir `9f39374` di github.com/fadhilradh/poskas `main`. Belum di-commit: `client.web.ts` (:memory:), migrasi 006, form Tipe di /pengguna, tes 006, HANDOFF.
+- Supabase `poskas-sg` ref `hhovirzoehhoeelneksk` (Singapore, org `hykojqcydxnqbtsqitsa`), linked. Migrasi 001-006 sudah di-push.
 - Owner: username `admin-ghc` (Auth email `admin-ghc@poskas.invalid`), outlet `ghc` (`45f9033f-...`). Password sementara hanya di chat sesi 2 (tidak di file). PIN owner belum diatur.
 - `.env` (URL + kunci publishable `sb_publishable_`) ada di `apps/admin` & `apps/pos`, ter-ignore; `.env.example` dibuat.
 - Dashboard (`apps/admin`, shadcn Nova/radix, light, aksen hijau, Sonner):
@@ -18,14 +18,14 @@ M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP +
   - `/pengeluaran` + `/pengeluaran/$id`: cash_entries type=out, thumbnail nota (klik = dialog preview), detail + preview besar. Bucket privat `nota` (005), path `<outlet_id>/<file>`, signed URL 1 jam, tanpa update/delete. Belum ada data/foto: tampilan berisi foto belum dicek.
   - Login username + `PasswordCredential` store agar browser menawarkan simpan password (belum dikonfirmasi user).
 - App kasir (`apps/pos`): RNR + NativeWind 4.2.7 / Tailwind 3.4 (dashboard tetap Tailwind 4, sudah dicek terpisah). Komponen `src/components/ui/{button,text,input,card,label}`, layar index & error pakai className. typecheck + `expo export` Android OK; belum dicoba di HP.
-- App kasir: `src/lib/use-action.ts` + `src/components/loading-button.tsx` + `<Toaster>` sonner-native 0.28 di `_layout` (dalam GestureHandlerRootView). Belum dipakai di layar mana pun.
+- App kasir: `src/lib/use-action.ts` + `src/components/loading-button.tsx` + `<Toaster>` sonner-native 0.27.0 (dikunci) di `_layout` (dalam GestureHandlerRootView). Belum dipakai di layar mana pun.
 - EAS (sesi 3): akun Expo `fadhilradh`, project `@fadhilradh/poskas` id `149cbd6c-7311-44db-9f1e-982be53eee3c`. expo-updates 58, `runtimeVersion` policy fingerprint, `updates.url` u.expo.dev. `eas.json`: profil preview/production → APK, channel sama dengan nama profil. Env EAS `EXPO_PUBLIC_SUPABASE_URL/ANON_KEY` (preview+production; `.env` tidak ikut upload build). `src/lib/use-auto-update.ts`: cek+unduh saat app kembali ke depan (≤ tiap 15 mnt), reload pada resume berikutnya. **APK pertama belum dibangun.**
-- Sesi 3 lanjutan: build EAS gagal 2x (eas-cli devDep → ignored builds; web.output server → crash) lalu dibatalkan krn sonner-native 0.28 crash (TDZ `elasticResistance`) → dikunci 0.27.0. Pratinjau web jalan lewat proxy COOP/COEP (`scripts/web-preview-proxy.mjs`) + `src/db/client.web.ts` (tunggu worker SQLite). 3 tipe pengguna admin/kasir/anggota dicatat di spec + memory; role `anggota` BELUM ada di DB (check role owner/cashier) — perlu migrasi + pilihan tipe di form.
-- Tes: core 30 (vitest), `pnpm test:db` 12 cek (PGlite, ada stub storage).
+- Sesi 3 lanjutan: build EAS gagal 2x (eas-cli devDep → ignored builds; web.output server → crash) lalu dibatalkan krn sonner-native 0.28 crash (TDZ `elasticResistance`) → dikunci 0.27.0. Pratinjau web jalan lewat proxy COOP/COEP (`scripts/web-preview-proxy.mjs`) + `src/db/client.web.ts` (tunggu worker lewat `:memory:`, file `poskas.db` dibuka sekali; satu tab browser saja karena OPFS mengunci file). 3 tipe pengguna admin/kasir/anggota dicatat di spec + memory; Role anggota: migrasi 006 (`member`; `profile_role()`; anggota hanya insert uang keluar, kasir hanya in/transfer, buka kasir & bon hanya atas nama kasir; owner bisa pindah tipe kasir<->anggota). /pengguna: pilihan Tipe Kasir/Anggota, badge Admin/Kasir/Anggota; dicek di browser (ubah "test" ke Anggota lalu kembali ke Kasir).
+- Tes: core 30 (vitest), `pnpm test:db` 13 cek (PGlite, ada stub storage).
 
 ## Langkah berikutnya
-1. Tanya user: commit + push semua perubahan sesi 2?
-2. User coba: login (tawaran simpan password), atur PIN owner di /pengguna, tambah kasir.
+1. M1 di app HP (ganti layar uji `src/app/index.tsx`): daftar HP, pilih nama + PIN → kasir ke POS, anggota (role `member`) hanya layar catat pengeluaran + foto nota. Uang masuk hanya kasir lewat POS. Cek di pratinjau web dulu sebelum build EAS.
+2. User coba: login (tawaran simpan password), atur PIN owner di /pengguna, tambah pengguna.
 3. Sarankan user pause/hapus project Sydney `gijshjbsgszzdhnyrjat` (kosong; batas 2 project gratis).
 4. Build APK hanya setelah app dicek jalan di lokal (`pnpm web` + `pnpm web:proxy` di apps/pos → http://localhost:8090). Lalu `pnpm build:apk` (di apps/pos) setelah user setuju → instal APK di HP. Sesudahnya perubahan JS cukup `pnpm update`; cek `pnpm fingerprint` bila ragu perlu APK baru. Keranjang pesanan wajib disimpan di SQLite (auto-update me-reload app saat resume).
 5. M1: daftar HP via QR (Edge Function `register_device`, akun perangkat pola `usernameToEmail`), pilih nama + PIN (verifyPin; Hermes tanpa crypto.subtle → kandidat @noble/hashes), buka kasir, meja, pesanan, bayar; input uang keluar + unggah foto ke bucket `nota`.
@@ -59,15 +59,15 @@ M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP +
 
 ## Pertanyaan terbuka (sebelum M1/M3)
 - Uang ojol: "Saldo ojol" dulu atau langsung rekening? Komisi tiap ojol (saat ini 0 bp).
-- Satu bon satu metode bayar cukup? Siapa boleh catat Uang Keluar? Pernah buka lewat tengah malam?
+- Satu bon satu metode bayar cukup? Pernah buka lewat tengah malam?
 
 ## File kunci
 - `packages/core/src/{money,pnl,username,pin}.ts` - logika bersama + tes di `packages/core/test`
-- `supabase/migrations/2026121200000{1..5}_*.sql`; `supabase/tests/rls.test.mjs`
+- `supabase/migrations/2026121200000{1..6}_*.sql`; `supabase/tests/rls.test.mjs`
 - `apps/admin/src/lib/{use-action,expenses,dates,auth}.ts`, `src/components/{app-shell,income-expense,nota-preview,loading-button}.tsx`, `src/routes/*`
 - `apps/pos/src/{global.css,lib/theme.ts,components/ui}`, `tailwind.config.js`, `babel.config.js`, `metro.config.js`
 
 ## Riwayat sesi (5 terakhir)
-- 2026-12-12 (3): useAction/LoadingButton/sonner-native di HP; expo-updates + EAS Update (fingerprint, env EAS, auto-update saat resume).
+- 2026-12-12 (3): useAction/LoadingButton/sonner-native di HP; expo-updates + EAS Update (fingerprint, env EAS, auto-update saat resume).; pratinjau web; role anggota (DB + dashboard).
 - 2026-12-12 (2): Supabase SG + owner; shadcn hijau; login username; useAction+snackbar; grafik harian; Pengguna; Pengeluaran + bucket nota; RNR+NativeWind di HP; simpan password.
 - 2026-12-12 (1): M0: monorepo, core + tes, migrasi + RLS + PGlite, kerangka app kasir & dashboard, push GitHub.

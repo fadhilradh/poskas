@@ -11,12 +11,16 @@ import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { OwnerProfile } from '@/lib/auth'
 import { supabase } from '@/lib/supabase'
 import { unwrap, useAction } from '@/lib/use-action'
 
-type Person = { id: string; name: string; role: 'owner' | 'cashier'; active: boolean; hasPin: boolean }
+type Role = 'owner' | 'cashier' | 'member'
+type Person = { id: string; name: string; role: Role; active: boolean; hasPin: boolean }
+const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', cashier: 'Kasir', member: 'Anggota' }
+const ROLE_ORDER: Record<Role, number> = { owner: 0, cashier: 1, member: 2 }
 type Editing = { mode: 'add' } | { mode: 'edit'; person: Person } | null
 
 export function UsersPage() {
@@ -33,10 +37,11 @@ function Users({ owner }: { owner: OwnerProfile }) {
           .from('profiles')
           .select('id, name, role, active, pin_hash')
           .is('deleted_at', null)
-          .order('role', { ascending: false })
           .order('name'),
       )
-      return (rows ?? []).map((r) => ({ id: r.id, name: r.name, role: r.role, active: r.active, hasPin: !!r.pin_hash }))
+      return (rows ?? [])
+        .map((r) => ({ id: r.id, name: r.name, role: r.role as Role, active: r.active, hasPin: !!r.pin_hash }))
+        .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role])
     },
   })
 
@@ -94,7 +99,7 @@ function PersonRow({ person, isSelf, onEdit }: { person: Person; isSelf: boolean
       <TableCell className="pl-4 font-medium">{person.name}</TableCell>
       <TableCell>
         <Badge variant={person.role === 'owner' ? 'default' : 'secondary'}>
-          {person.role === 'owner' ? 'Pemilik' : 'Kasir'}
+          {ROLE_LABEL[person.role]}
         </Badge>
       </TableCell>
       <TableCell>{person.hasPin ? 'Sudah diatur' : <span className="text-muted-foreground">Belum</span>}</TableCell>
@@ -133,18 +138,21 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
   const person = editing.mode === 'edit' ? editing.person : null
   const [name, setName] = useState(person?.name ?? '')
   const [pin, setPin] = useState('')
+  const [role, setRole] = useState<Role>(person?.role ?? 'cashier')
+  const canChooseRole = person?.role !== 'owner'
   const pinRequired = !person
   const pinInvalid = pin !== '' && !isValidPin(pin)
 
   const save = useAction(
     async () => {
       const trimmed = name.trim()
-      const changes: { name: string; pin_hash?: string } = { name: trimmed }
+      const changes: { name: string; pin_hash?: string; role?: Role } = { name: trimmed }
       if (pin) changes.pin_hash = await hashPin(pin)
+      if (canChooseRole) changes.role = role
       if (person) {
         unwrap(await supabase.from('profiles').update(changes).eq('id', person.id))
       } else {
-        unwrap(await supabase.from('profiles').insert({ ...changes, outlet_id: outletId, role: 'cashier' }))
+        unwrap(await supabase.from('profiles').insert({ ...changes, outlet_id: outletId }))
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['profiles'] }),
@@ -172,6 +180,18 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
           onChange={(e) => setName(e.target.value)}
         />
       </div>
+      {canChooseRole && (
+        <div className="grid gap-2">
+          <Label id="person-role">Tipe</Label>
+          <ToggleGroup
+            type="single" variant="outline" value={role} aria-labelledby="person-role" className="w-full"
+            onValueChange={(v) => v && setRole(v as Role)}
+          >
+            <ToggleGroupItem value="cashier" className="flex-1">Kasir</ToggleGroupItem>
+            <ToggleGroupItem value="member" className="flex-1">Anggota</ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="person-pin">{person ? 'PIN baru' : 'PIN'}</Label>
         <Input

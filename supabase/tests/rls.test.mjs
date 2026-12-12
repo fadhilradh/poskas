@@ -133,6 +133,27 @@ await check('kelola pengguna: owner tambah/ubah kasir; tidak bisa jadi owner/non
   await assert.rejects(as(OWNER, `update public.profiles set active=false where user_id=$1`, [OWNER]));
   await assert.rejects(as(DEVICE, `insert into public.profiles (outlet_id, name, role) values ($1,'Hack','cashier')`, [outlet]));
 });
+await check('anggota: hanya uang keluar; kasir: tanpa uang keluar; anggota tidak bisa buka kasir/bon', async () => {
+  const ANGGOTA = '00000000-0000-7000-8000-0000000000c2';
+  await as(OWNER, `insert into public.profiles (id, outlet_id, name, role) values ($1,$2,'Rina','member')`, [ANGGOTA, outlet]);
+  const out = (await db.query(`select id from public.cash_categories where type='out' limit 1`)).rows[0].id;
+  const inc = (await db.query(`select id from public.cash_categories where type='in' limit 1`)).rows[0].id;
+  const entry = (type, cat, by) => as(DEVICE, `insert into public.cash_entries
+    (outlet_id, business_date, type, category_id, amount, from_account_id, to_account_id, occurred_at, created_by)
+    values ($1,'2026-12-12',$2,$3,10000,$4,$5, now(), $6)`,
+    [outlet, type, cat, type === 'out' ? ids.drawer : null, type === 'in' ? ids.drawer : null, by]);
+  await entry('out', out, ANGGOTA);
+  await assert.rejects(entry('in', inc, ANGGOTA));
+  await assert.rejects(entry('out', out, kasir));
+  await entry('in', inc, kasir);
+  await assert.rejects(as(DEVICE, `insert into public.cash_sessions (outlet_id, device_id, business_date, opened_by, opened_at, opening_cash)
+    values ($1,$2,'2026-12-13',$3, now(), 0)`, [outlet, ids.dev, ANGGOTA]));
+  await assert.rejects(as(DEVICE, `insert into public.orders (outlet_id, session_id, business_date, order_no, channel_id, status, opened_at, created_by, device_id)
+    values ($1,$2,'2026-12-12','A-099',$3,'open', now(), $4, $5)`, [outlet, SESSION, ids.ch, ANGGOTA, ids.dev]));
+  assert.equal((await as(OWNER, `update public.profiles set role='cashier' where id=$1`, [ANGGOTA])).affectedRows, 1);
+  await assert.rejects(as(OWNER, `update public.profiles set role='owner' where id=$1`, [ANGGOTA]));
+  await assert.rejects(as(OWNER, `insert into public.profiles (outlet_id, name, role) values ($1,'Palsu','admin')`, [outlet]));
+});
 await check('nota: HP unggah ke folder outletnya; orang lain tidak bisa lihat/unggah', async () => {
   await as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/n1.jpg`]);
   await assert.rejects(as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', 'lain/n2.jpg')`));
