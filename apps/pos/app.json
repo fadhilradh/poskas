@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kasir",
+    "name": "Poskas",
     "slug": "poskas",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -34,6 +34,13 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Izinkan app memilih foto bukti dari galeri.",
+          "cameraPermission": "Izinkan app memotret bukti pengeluaran."
+        }
+      ],
       [
         "expo-splash-screen",
         {

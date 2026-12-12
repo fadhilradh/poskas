@@ -1,7 +1,7 @@
-import { hashPin, isValidPin } from '@poskas/core'
+import { hashPin, isValidPin, isValidUsername, normalizeUsername } from '@poskas/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 
 import { AppShell } from '@/components/app-shell'
 import { LoadingButton } from '@/components/loading-button'
@@ -14,11 +14,13 @@ import { Label } from '@/components/ui/label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { OwnerProfile } from '@/lib/auth'
+import { invokeFunction } from '@/lib/functions'
 import { supabase } from '@/lib/supabase'
 import { unwrap, useAction } from '@/lib/use-action'
 
 type Role = 'owner' | 'cashier' | 'member'
-type Person = { id: string; name: string; role: Role; active: boolean; hasPin: boolean }
+type Person = { id: string; name: string; role: Role; username: string | null; active: boolean; hasPin: boolean }
+const MIN_PASSWORD = 8
 const ROLE_LABEL: Record<Role, string> = { owner: 'Admin', cashier: 'Kasir', member: 'Anggota' }
 const ROLE_ORDER: Record<Role, number> = { owner: 0, cashier: 1, member: 2 }
 type Editing = { mode: 'add' } | { mode: 'edit'; person: Person } | null
@@ -35,12 +37,12 @@ function Users({ owner }: { owner: OwnerProfile }) {
       const rows = unwrap(
         await supabase
           .from('profiles')
-          .select('id, name, role, active, pin_hash')
+          .select('id, name, role, username, active, pin_hash')
           .is('deleted_at', null)
           .order('name'),
       )
       return (rows ?? [])
-        .map((r) => ({ id: r.id, name: r.name, role: r.role as Role, active: r.active, hasPin: !!r.pin_hash }))
+        .map((r) => ({ id: r.id, name: r.name, role: r.role as Role, username: r.username, active: r.active, hasPin: !!r.pin_hash }))
         .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role])
     },
   })
@@ -65,7 +67,7 @@ function Users({ owner }: { owner: OwnerProfile }) {
               <TableRow>
                 <TableHead className="pl-4">Nama</TableHead>
                 <TableHead>Peran</TableHead>
-                <TableHead>PIN</TableHead>
+                <TableHead>Login</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="pr-4 text-right" />
               </TableRow>
@@ -102,7 +104,11 @@ function PersonRow({ person, isSelf, onEdit }: { person: Person; isSelf: boolean
           {ROLE_LABEL[person.role]}
         </Badge>
       </TableCell>
-      <TableCell>{person.hasPin ? 'Sudah diatur' : <span className="text-muted-foreground">Belum</span>}</TableCell>
+      <TableCell>
+        {person.role === 'member'
+          ? person.username ?? <span className="text-muted-foreground">Belum</span>
+          : person.hasPin ? 'PIN sudah diatur' : <span className="text-muted-foreground">PIN belum</span>}
+      </TableCell>
       <TableCell>{person.active ? 'Aktif' : 'Nonaktif'}</TableCell>
       <TableCell className="space-x-2 pr-4 text-right">
         <Button variant="outline" size="sm" onClick={onEdit}>Ubah</Button>
@@ -139,32 +145,55 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
   const [name, setName] = useState(person?.name ?? '')
   const [pin, setPin] = useState('')
   const [role, setRole] = useState<Role>(person?.role ?? 'cashier')
-  const canChooseRole = person?.role !== 'owner'
-  const pinRequired = !person
-  const pinInvalid = pin !== '' && !isValidPin(pin)
+  const [username, setUsername] = useState(person?.username ?? '')
+  const [password, setPassword] = useState('')
+  // Profil yang sudah dibuat tapi loginnya gagal: simpan ulang = ubah, bukan tambah lagi.
+  const createdId = useRef<string | null>(null)
+  const hasLogin = !!person?.username
+  const canChooseRole = person?.role !== 'owner' && !hasLogin
+  const isMember = role === 'member'
+  const pinRequired = !isMember && !person?.hasPin
+  const pinInvalid = !isMember && pin !== '' && !isValidPin(pin)
+  const normalized = normalizeUsername(username)
+  const usernameInvalid = isMember && username !== '' && !isValidUsername(normalized)
+  const passwordRequired = isMember && !hasLogin
+  const passwordInvalid = isMember && password !== '' && password.length < MIN_PASSWORD
 
   const save = useAction(
     async () => {
-      const trimmed = name.trim()
-      const changes: { name: string; pin_hash?: string; role?: Role } = { name: trimmed }
-      if (pin) changes.pin_hash = await hashPin(pin)
+      const changes: { name: string; pin_hash?: string; role?: Role } = { name: name.trim() }
+      if (!isMember && pin) changes.pin_hash = await hashPin(pin)
       if (canChooseRole) changes.role = role
-      if (person) {
-        unwrap(await supabase.from('profiles').update(changes).eq('id', person.id))
+      let id = person?.id ?? createdId.current
+      if (id) {
+        unwrap(await supabase.from('profiles').update(changes).eq('id', id))
       } else {
-        unwrap(await supabase.from('profiles').insert({ ...changes, outlet_id: outletId }))
+        const row = unwrap(await supabase.from('profiles').insert({ ...changes, outlet_id: outletId }).select('id').single())
+        if (!row) throw new Error('Profil tidak terbuat')
+        id = row.id
+        createdId.current = id
       }
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['profiles'] }),
-        qc.invalidateQueries({ queryKey: ['owner'] }),
-      ])
+      try {
+        if (isMember && (normalized !== (person?.username ?? '') || password)) {
+          await invokeFunction('member_login', { profile_id: id, username: normalized, password })
+        }
+      } finally {
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ['profiles'] }),
+          qc.invalidateQueries({ queryKey: ['owner'] }),
+        ])
+      }
     },
     { success: person ? 'Perubahan disimpan.' : 'Pengguna ditambahkan.' },
   )
 
+  const invalid =
+    !name.trim() || pinInvalid || (pinRequired && !pin) ||
+    (isMember && (!normalized || usernameInvalid || passwordInvalid || (passwordRequired && !password)))
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (pinInvalid || (pinRequired && !pin)) return
+    if (invalid) return
     if ((await save.run()).ok) onDone()
   }
 
@@ -192,19 +221,45 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
           </ToggleGroup>
         </div>
       )}
-      <div className="grid gap-2">
-        <Label htmlFor="person-pin">{person ? 'PIN baru' : 'PIN'}</Label>
-        <Input
-          id="person-pin" type="password" inputMode="numeric" autoComplete="new-password"
-          required={pinRequired} maxLength={6} placeholder={person ? 'Kosongkan bila tidak diganti' : '4-6 angka'}
-          value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-          aria-invalid={pinInvalid || undefined}
-        />
-        {pinInvalid && <p className="text-sm text-destructive">PIN harus 4-6 angka.</p>}
-      </div>
+      {isMember ? (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="person-username">Username</Label>
+            <Input
+              id="person-username" required maxLength={32} autoComplete="off" autoCapitalize="none" spellCheck={false}
+              value={username} onChange={(e) => setUsername(e.target.value)}
+              aria-invalid={usernameInvalid || undefined}
+            />
+            {usernameInvalid && (
+              <p className="text-sm text-destructive">3-32 huruf kecil/angka; boleh titik, minus, garis bawah.</p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="person-password">{hasLogin ? 'Password baru' : 'Password'}</Label>
+            <Input
+              id="person-password" type="password" autoComplete="new-password" required={passwordRequired}
+              placeholder={hasLogin ? 'Kosongkan bila tidak diganti' : `Minimal ${MIN_PASSWORD} karakter`}
+              value={password} onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={passwordInvalid || undefined}
+            />
+            {passwordInvalid && <p className="text-sm text-destructive">Password minimal {MIN_PASSWORD} karakter.</p>}
+          </div>
+        </>
+      ) : (
+        <div className="grid gap-2">
+          <Label htmlFor="person-pin">{person?.hasPin ? 'PIN baru' : 'PIN'}</Label>
+          <Input
+            id="person-pin" type="password" inputMode="numeric" autoComplete="new-password"
+            required={pinRequired} maxLength={6} placeholder={person?.hasPin ? 'Kosongkan bila tidak diganti' : '4-6 angka'}
+            value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+            aria-invalid={pinInvalid || undefined}
+          />
+          {pinInvalid && <p className="text-sm text-destructive">PIN harus 4-6 angka.</p>}
+        </div>
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone} disabled={save.pending}>Batal</Button>
-        <LoadingButton type="submit" loading={save.pending} disabled={!name.trim() || pinInvalid}>
+        <LoadingButton type="submit" loading={save.pending} disabled={invalid}>
           Simpan
         </LoadingButton>
       </DialogFooter>

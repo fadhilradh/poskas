@@ -15,11 +15,12 @@ export type Expense = {
   photoPath: string | null
 }
 
-const SELECT = 'id, amount, note, occurred_at, business_date, photo_path, cash_categories(name), profiles(name)'
+const SELECT = 'id, amount, purpose, note, occurred_at, business_date, photo_path, cash_categories(name), profiles(name)'
 
 type Raw = {
   id: string
   amount: number | string
+  purpose: string | null
   note: string | null
   occurred_at: string
   business_date: string
@@ -33,7 +34,7 @@ function toExpense(r: Raw): Expense {
   return {
     id: r.id,
     amount: Number(r.amount),
-    name: r.note?.trim() || category || 'Pengeluaran',
+    name: r.purpose?.trim() || r.note?.trim() || category || 'Pengeluaran',
     category,
     note: r.note,
     createdBy: r.profiles?.name ?? null,

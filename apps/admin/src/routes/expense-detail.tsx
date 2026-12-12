@@ -65,7 +65,7 @@ function Detail() {
 
           <Card className="overflow-hidden py-0">
             {!e.photoPath ? (
-              <div className="grid h-64 place-items-center text-muted-foreground">Tanpa nota</div>
+              <div className="grid h-64 place-items-center text-muted-foreground">Tanpa bukti</div>
             ) : !url ? (
               <div className="h-96 animate-pulse bg-muted" />
             ) : (
@@ -73,9 +73,9 @@ function Detail() {
                 type="button"
                 onClick={() => setOpen(true)}
                 className="group relative block w-full bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-label="Perbesar nota"
+                aria-label="Perbesar bukti"
               >
-                <NotaImage url={url} alt={`Nota ${e.name}`} className="mx-auto max-h-[70dvh] w-auto object-contain" />
+                <NotaImage url={url} alt={`Bukti ${e.name}`} className="mx-auto max-h-[70dvh] w-auto object-contain" />
                 <span className="absolute top-3 right-3 rounded-md bg-background/90 p-1.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
                   <Maximize2 className="size-4" />
                 </span>

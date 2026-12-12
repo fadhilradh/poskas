@@ -52,7 +52,11 @@ export function unwrap<R extends { data?: unknown; error: { message: string } | 
   return res.data as Exclude<R['data'], undefined>
 }
 
+/** Error dengan pesan yang aman dan berguna untuk ditampilkan apa adanya di snackbar. */
+export class ShownError extends Error {}
+
 function errorText(e: unknown): string {
+  if (e instanceof ShownError) return e.message
   if (e instanceof TypeError) return 'Tidak ada koneksi internet. Coba lagi.'
   return 'Gagal. Coba lagi.'
 }

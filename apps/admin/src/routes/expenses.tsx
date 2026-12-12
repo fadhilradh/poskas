@@ -39,7 +39,7 @@ function Expenses() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-16 pl-4">Nota</TableHead>
+                <TableHead className="w-16 pl-4">Bukti</TableHead>
                 <TableHead>Nama</TableHead>
                 <TableHead>Kategori</TableHead>
                 <TableHead>Dicatat oleh</TableHead>

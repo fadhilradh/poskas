@@ -43,7 +43,8 @@ await db.exec(`insert into public.devices (outlet_id, user_id, name, letter) val
 
 async function as(uid, sql, params) {
   await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`);
-  try { return await db.query(sql, params); } finally { await db.exec('reset role'); }
+  try { return await db.query(sql, params); }
+  finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`); }
 }
 const count = async (uid, t) => Number((await as(uid, `select count(*) n from public.${t}`)).rows[0].n);
 
@@ -133,31 +134,52 @@ await check('kelola pengguna: owner tambah/ubah kasir; tidak bisa jadi owner/non
   await assert.rejects(as(OWNER, `update public.profiles set active=false where user_id=$1`, [OWNER]));
   await assert.rejects(as(DEVICE, `insert into public.profiles (outlet_id, name, role) values ($1,'Hack','cashier')`, [outlet]));
 });
-await check('anggota: hanya uang keluar; kasir: tanpa uang keluar; anggota tidak bisa buka kasir/bon', async () => {
+await check('anggota login sendiri: hanya uang keluar miliknya; tidak lihat bon/kasir/PIN orang lain', async () => {
   const ANGGOTA = '00000000-0000-7000-8000-0000000000c2';
+  const MEMBER_USER = '00000000-0000-7000-8000-000000000004';
   await as(OWNER, `insert into public.profiles (id, outlet_id, name, role) values ($1,$2,'Rina','member')`, [ANGGOTA, outlet]);
+  await assert.rejects(as(OWNER, `update public.profiles set user_id=$1 where id=$2`, [MEMBER_USER, ANGGOTA]));
+  await db.query(`insert into auth.users values ($1,'rina@poskas.invalid')`, [MEMBER_USER]);
+  await db.query(`update public.profiles set user_id=$1 where id=$2`, [MEMBER_USER, ANGGOTA]); // = Edge Function (service role)
   const out = (await db.query(`select id from public.cash_categories where type='out' limit 1`)).rows[0].id;
   const inc = (await db.query(`select id from public.cash_categories where type='in' limit 1`)).rows[0].id;
-  const entry = (type, cat, by) => as(DEVICE, `insert into public.cash_entries
+  const entry = (uid, type, cat, by) => as(uid, `insert into public.cash_entries
     (outlet_id, business_date, type, category_id, amount, from_account_id, to_account_id, occurred_at, created_by)
     values ($1,'2026-12-12',$2,$3,10000,$4,$5, now(), $6)`,
     [outlet, type, cat, type === 'out' ? ids.drawer : null, type === 'in' ? ids.drawer : null, by]);
-  await entry('out', out, ANGGOTA);
-  await assert.rejects(entry('in', inc, ANGGOTA));
-  await assert.rejects(entry('out', out, kasir));
-  await entry('in', inc, kasir);
+  await entry(MEMBER_USER, 'out', out, ANGGOTA);
+  await assert.rejects(entry(MEMBER_USER, 'in', inc, ANGGOTA));
+  await assert.rejects(entry(MEMBER_USER, 'out', out, kasir));
+  await assert.rejects(entry(DEVICE, 'out', out, ANGGOTA));
+  await assert.rejects(entry(DEVICE, 'out', out, kasir));
+  await entry(DEVICE, 'in', inc, kasir);
+  assert.equal(await count(MEMBER_USER, 'cash_entries'), 1);
+  assert.equal(await count(MEMBER_USER, 'orders'), 0);
+  assert.equal(await count(MEMBER_USER, 'payments'), 0);
+  assert.equal(await count(MEMBER_USER, 'cash_sessions'), 0);
+  assert.equal(await count(MEMBER_USER, 'profiles'), 1);
+  assert.equal(await count(MEMBER_USER, 'cash_categories') > 0, true);
+  assert.equal(await count(MEMBER_USER, 'money_accounts'), 3);
+  assert.ok(await count(DEVICE, 'profiles') >= 3);
+  await assert.rejects(as(MEMBER_USER, `insert into public.cash_sessions (outlet_id, device_id, business_date, opened_by, opened_at, opening_cash)
+    values ($1,$2,'2026-12-13',$3, now(), 0)`, [outlet, ids.dev, ANGGOTA]));
+  await assert.rejects(as(MEMBER_USER, `insert into public.payments (outlet_id, order_id, method, amount, paid_at, is_duplicate) values ($1,$2,'qris',1, now(), true)`, [outlet, ORDER]));
+  await as(MEMBER_USER, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/rina.jpg`]);
   await assert.rejects(as(DEVICE, `insert into public.cash_sessions (outlet_id, device_id, business_date, opened_by, opened_at, opening_cash)
     values ($1,$2,'2026-12-13',$3, now(), 0)`, [outlet, ids.dev, ANGGOTA]));
   await assert.rejects(as(DEVICE, `insert into public.orders (outlet_id, session_id, business_date, order_no, channel_id, status, opened_at, created_by, device_id)
     values ($1,$2,'2026-12-12','A-099',$3,'open', now(), $4, $5)`, [outlet, SESSION, ids.ch, ANGGOTA, ids.dev]));
-  assert.equal((await as(OWNER, `update public.profiles set role='cashier' where id=$1`, [ANGGOTA])).affectedRows, 1);
   await assert.rejects(as(OWNER, `update public.profiles set role='owner' where id=$1`, [ANGGOTA]));
   await assert.rejects(as(OWNER, `insert into public.profiles (outlet_id, name, role) values ($1,'Palsu','admin')`, [outlet]));
+  assert.equal((await as(OWNER, `update public.profiles set role='cashier' where name='Budi'`)).affectedRows, 1);
+  assert.equal((await as(OWNER, `update public.profiles set role='member' where name='Budi'`)).affectedRows, 1);
+  await assert.rejects(as(OWNER, `update public.profiles set role='cashier' where id=$1`, [ANGGOTA])); // sudah punya login
+  await assert.rejects(as(OWNER, `update public.profiles set username='x' where name='Budi'`));
 });
 await check('nota: HP unggah ke folder outletnya; orang lain tidak bisa lihat/unggah', async () => {
   await as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/n1.jpg`]);
   await assert.rejects(as(DEVICE, `insert into storage.objects (bucket_id, name) values ('nota', 'lain/n2.jpg')`));
-  assert.equal(Number((await as(OWNER, `select count(*) n from storage.objects`)).rows[0].n), 1);
+  assert.equal(Number((await as(OWNER, `select count(*) n from storage.objects`)).rows[0].n), 2); // + nota anggota
   assert.equal(Number((await as(STRANGER, `select count(*) n from storage.objects`)).rows[0].n), 0);
   await assert.rejects(as(STRANGER, `insert into storage.objects (bucket_id, name) values ('nota', $1)`, [`${outlet}/x.jpg`]));
 });

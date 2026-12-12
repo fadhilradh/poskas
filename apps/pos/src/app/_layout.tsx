@@ -14,6 +14,7 @@ import { Text } from '@/components/ui/text';
 
 import { db, dbReady } from '@/db/client';
 import { NAV_THEME } from '@/lib/theme';
+import { SessionProvider } from '@/lib/session';
 import { useAutoUpdate } from '@/lib/use-auto-update';
 import migrations from '../../drizzle/migrations';
 
@@ -46,9 +47,11 @@ function Migrated() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={NAV_THEME}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <SessionProvider>
+          <Stack screenOptions={{ headerShown: false }} />
+        </SessionProvider>
         <PortalHost />
-        <Toaster theme="light" position="bottom-center" richColors closeButton duration={3000} />
+        <Toaster theme="light" position="top-center" richColors closeButton duration={3000} />
       </ThemeProvider>
     </GestureHandlerRootView>
   );

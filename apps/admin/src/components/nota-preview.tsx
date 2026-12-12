@@ -23,7 +23,7 @@ export function NotaThumb({
     return (
       <div
         className={cn('grid size-12 place-items-center rounded-md border border-dashed text-muted-foreground', className)}
-        title="Tanpa nota"
+        title="Tanpa bukti"
       >
         <ReceiptText className="size-4" />
       </div>
@@ -34,7 +34,7 @@ export function NotaThumb({
     <>
       <button
         type="button"
-        aria-label={`Lihat nota ${title}`}
+        aria-label={`Lihat bukti ${title}`}
         onClick={(e) => {
           e.stopPropagation()
           setOpen(true)
@@ -44,7 +44,7 @@ export function NotaThumb({
           className,
         )}
       >
-        <NotaImage url={url} alt={`Nota ${title}`} className="size-full object-cover" />
+        <NotaImage url={url} alt={`Bukti ${title}`} className="size-full object-cover" />
       </button>
       <NotaDialog url={url} title={title} open={open} onOpenChange={setOpen} />
     </>
@@ -67,7 +67,7 @@ export function NotaDialog({
       <DialogContent className="max-h-[92dvh] sm:max-w-2xl" onClick={(e) => e.stopPropagation()}>
         <DialogTitle>{title}</DialogTitle>
         <div className="grid max-h-[78dvh] place-items-center overflow-auto rounded-lg bg-muted">
-          <NotaImage url={url} alt={`Nota ${title}`} className="max-h-[78dvh] w-auto object-contain" />
+          <NotaImage url={url} alt={`Bukti ${title}`} className="max-h-[78dvh] w-auto object-contain" />
         </div>
       </DialogContent>
     </Dialog>
@@ -78,7 +78,7 @@ export function NotaImage({ url, alt, className }: { url: string; alt: string; c
   const [failed, setFailed] = useState(false)
   if (failed) {
     return (
-      <div className="grid size-full place-items-center p-2 text-muted-foreground" title="Nota tidak bisa dimuat">
+      <div className="grid size-full place-items-center p-2 text-muted-foreground" title="Bukti tidak bisa dimuat">
         <ImageOff className="size-4" />
       </div>
     )
