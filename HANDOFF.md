@@ -20,13 +20,14 @@ M0 selesai + fitur dashboard tambahan dari user. Berikutnya M1 (pendaftaran HP +
 - App kasir (`apps/pos`): RNR + NativeWind 4.2.7 / Tailwind 3.4 (dashboard tetap Tailwind 4, sudah dicek terpisah). Komponen `src/components/ui/{button,text,input,card,label}`, layar index & error pakai className. typecheck + `expo export` Android OK; belum dicoba di HP.
 - App kasir: `src/lib/use-action.ts` + `src/components/loading-button.tsx` + `<Toaster>` sonner-native 0.28 di `_layout` (dalam GestureHandlerRootView). Belum dipakai di layar mana pun.
 - EAS (sesi 3): akun Expo `fadhilradh`, project `@fadhilradh/poskas` id `149cbd6c-7311-44db-9f1e-982be53eee3c`. expo-updates 58, `runtimeVersion` policy fingerprint, `updates.url` u.expo.dev. `eas.json`: profil preview/production → APK, channel sama dengan nama profil. Env EAS `EXPO_PUBLIC_SUPABASE_URL/ANON_KEY` (preview+production; `.env` tidak ikut upload build). `src/lib/use-auto-update.ts`: cek+unduh saat app kembali ke depan (≤ tiap 15 mnt), reload pada resume berikutnya. **APK pertama belum dibangun.**
+- Sesi 3 lanjutan: build EAS gagal 2x (eas-cli devDep → ignored builds; web.output server → crash) lalu dibatalkan krn sonner-native 0.28 crash (TDZ `elasticResistance`) → dikunci 0.27.0. Pratinjau web jalan lewat proxy COOP/COEP (`scripts/web-preview-proxy.mjs`) + `src/db/client.web.ts` (tunggu worker SQLite). 3 tipe pengguna admin/kasir/anggota dicatat di spec + memory; role `anggota` BELUM ada di DB (check role owner/cashier) — perlu migrasi + pilihan tipe di form.
 - Tes: core 30 (vitest), `pnpm test:db` 12 cek (PGlite, ada stub storage).
 
 ## Langkah berikutnya
 1. Tanya user: commit + push semua perubahan sesi 2?
 2. User coba: login (tawaran simpan password), atur PIN owner di /pengguna, tambah kasir.
 3. Sarankan user pause/hapus project Sydney `gijshjbsgszzdhnyrjat` (kosong; batas 2 project gratis).
-4. `pnpm build:apk` (di apps/pos) setelah user setuju → instal APK di HP. Sesudahnya perubahan JS cukup `pnpm update`; cek `pnpm fingerprint` bila ragu perlu APK baru. Keranjang pesanan wajib disimpan di SQLite (auto-update me-reload app saat resume).
+4. Build APK hanya setelah app dicek jalan di lokal (`pnpm web` + `pnpm web:proxy` di apps/pos → http://localhost:8090). Lalu `pnpm build:apk` (di apps/pos) setelah user setuju → instal APK di HP. Sesudahnya perubahan JS cukup `pnpm update`; cek `pnpm fingerprint` bila ragu perlu APK baru. Keranjang pesanan wajib disimpan di SQLite (auto-update me-reload app saat resume).
 5. M1: daftar HP via QR (Edge Function `register_device`, akun perangkat pola `usernameToEmail`), pilih nama + PIN (verifyPin; Hermes tanpa crypto.subtle → kandidat @noble/hashes), buka kasir, meja, pesanan, bayar; input uang keluar + unggah foto ke bucket `nota`.
 
 ## Keputusan penting

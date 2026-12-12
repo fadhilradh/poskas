@@ -45,7 +45,7 @@ function Users({ owner }: { owner: OwnerProfile }) {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">Pengguna</h1>
         <Button onClick={() => setEditing({ mode: 'add' })}>
-          <Plus /> Tambah kasir
+          <Plus /> Tambah pengguna
         </Button>
       </div>
 
@@ -151,7 +151,7 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
         qc.invalidateQueries({ queryKey: ['owner'] }),
       ])
     },
-    { success: person ? 'Perubahan disimpan.' : 'Kasir ditambahkan.' },
+    { success: person ? 'Perubahan disimpan.' : 'Pengguna ditambahkan.' },
   )
 
   async function submit(e: FormEvent) {
@@ -163,7 +163,7 @@ function PersonForm({ editing, outletId, onDone }: { editing: NonNullable<Editin
   return (
     <form onSubmit={submit} className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>{person ? `Ubah ${person.name}` : 'Tambah kasir'}</DialogTitle>
+        <DialogTitle>{person ? `Ubah ${person.name}` : 'Tambah pengguna'}</DialogTitle>
       </DialogHeader>
       <div className="grid gap-2">
         <Label htmlFor="person-name">Nama</Label>
